@@ -168,7 +168,7 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px sol
     <div class="scroll"><table id="stab"><thead><tr>
       <th data-k="s">Symbol</th><th data-k="n">Company</th><th data-k="sec">Sector</th><th data-k="c" class="n">Price</th><th data-k="dp" class="n">Day</th><th data-k="cap" class="n">Mkt cap</th><th data-k="pe" class="n">P/E</th><th data-k="dy" class="n">Div yld</th><th data-k="r52" class="n">52w</th><th data-k="off" class="n">From 52w high</th><th data-k="rg" class="n">Rev growth</th><th data-k="beta" class="n">Beta</th>
     </tr></thead><tbody></tbody></table></div>
-    <p class="note">Covers about 100 of the largest US companies, plus anything on your watchlist or in your portfolio. Uses Finnhub's free tier, which allows 60 requests a minute, so the first full load takes about three and a half minutes. Company ratios are kept for a day and prices for 15 minutes. Click a row to chart it.</p>
+    <p class="note">Covers about 100 of the largest US companies, plus anything on your watchlist or in your portfolio. Uses Finnhub's free tier, which allows 60 requests a minute, so the first full load takes about five minutes while leaving room for your live quotes. Company ratios are kept for a day and prices for 15 minutes. Click a row to chart it.</p>
   </div>
 </section>
 
@@ -328,7 +328,7 @@ async function getJSON(src,url){
   let r;
   try{r=await fetch(url)}catch(e){setStatus(src,'err','Blocked or offline');throw new Error('blocked or offline')}
   if(r.status===429){setStatus(src,'err','Rate limited, retrying later');throw new Error('rate limited, try again in a minute')}
-  if(!r.ok){setStatus(src,'err','HTTP '+r.status);throw new Error('HTTP '+r.status)}
+  if(!r.ok){let msg='HTTP '+r.status;try{const b=await r.json();msg=b.message||b.error||b.msg||msg}catch(e){}setStatus(src,'err',String(msg).slice(0,140));const er=new Error(String(msg).replace(/\*\*/g,''));er.code=r.status;throw er}
   const j=await r.json();setStatus(src,'ok','');return j}
 function renderSources(){
   const tb=$('#srct tbody');if(!tb)return;
@@ -501,8 +501,10 @@ async function loadChart(){
     }else{
       const [iv,n]={'1D':['5min',78],'1W':['30min',91],'1M':['1day',22],'6M':['1day',126],'1Y':['1day',252],'5Y':['1week',260]}[range];
       const k=keys.twelve||'demo';
-      const j=await getJSON('twelve',`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(w.s)}&interval=${iv}&outputsize=${n}&apikey=${encodeURIComponent(k)}`);
-      if(j.status==='error'){setStatus('twelve','err',keys.twelve?'Error':'Demo key limit');throw new Error(keys.twelve?(j.message||'Twelve Data error'):'The shared demo key only charts a few symbols. Add a free Twelve Data key in Sources and keys.')}
+      const need='Stock charts need a free Twelve Data key (the shared demo key only covers a few symbols such as AAPL). Get one at twelvedata.com, then paste it under Sources and keys.';
+      let j;try{j=await getJSON('twelve',`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(w.s)}&interval=${iv}&outputsize=${n}&apikey=${encodeURIComponent(k)}`)}
+      catch(e){if(!keys.twelve&&e.code)throw new Error(need);throw new Error(e.code===429?'Twelve Data rate limit (8 requests a minute on the free plan). Try again in a minute.':e.code===404?`Twelve Data has no price history for ${w.s}.`:'Twelve Data: '+e.message)}
+      if(j.status==='error'||!Array.isArray(j.values)){setStatus('twelve','err',String(j.message||'Error').replace(/\*\*/g,'').slice(0,140));if(!keys.twelve)throw new Error(need);throw new Error(+j.code===429?'Twelve Data rate limit (8 requests a minute on the free plan). Try again in a minute.':+j.code===404||+j.code===400?`Twelve Data has no price history for ${w.s}.`:'Twelve Data: '+String(j.message||'error').replace(/\*\*/g,''))}
       pts=j.values.map(v=>[new Date(v.datetime.replace(' ','T')+(v.datetime.length===10?'T12:00:00':'')).getTime(),+v.close]).reverse();
       src='Twelve Data'+(keys.twelve?'':' (demo key)')+', exchange time';
     }
@@ -737,9 +739,9 @@ async function loadScreener(){
         Object.assign(d,{at:Date.now(),cap:m.marketCapitalization?m.marketCapitalization*1e6:null,pe:m.peTTM??m.peBasicExclExtraTTM??null,dy:m.dividendYieldIndicatedAnnual??null,r52:m['52WeekPriceReturnDaily']??null,hi:m['52WeekHigh']??null,rg:m.revenueGrowthTTMYoy??null,beta:m.beta??null})}
       else{const q=await getJSON('finnhub',`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s)}&token=${tk}`);if(q&&q.c){d.q={c:q.c,dp:q.dp};d.qa=Date.now();stockQ[s]={c:q.c,dp:q.dp,d:q.d,h:q.h,l:q.l,o:q.o,pc:q.pc}}}
     }catch(e){if(/rate/.test(e.message)){$('#sprog').textContent='Finnhub rate limit reached, pausing 30 seconds…';await sleep(30000)}}
-    done++;$('#sprog').textContent=`Loading ${done} of ${jobs.length} requests, about ${Math.ceil((jobs.length-done)*1.1/60)} min left`;
+    done++;$('#sprog').textContent=`Loading ${done} of ${jobs.length} requests, about ${Math.ceil((jobs.length-done)*1.5/60)} min left`;
     if(done%10===0){store.set('scr',scr);renderScreener()}
-    await sleep(1100);
+    await sleep(1500);
   }
   store.set('scr',scr);renderScreener();renderWatch();$('#sprog').textContent='Loaded '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});$('#s-load').textContent='Refresh data';
 }
