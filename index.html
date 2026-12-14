@@ -95,7 +95,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 footer{padding:12px max(16px,2vw) 24px;font-size:12px;color:var(--mute);border-top:1px solid var(--rule)}
 kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px solid var(--rule);border-radius:4px;padding:0 5px;font-size:12px}
 @media(max-width:600px){#clocks{display:none}table{font-size:13px}}
-@media(prefers-reduced-motion:no-preference){tbody tr{transition:background .1s}}
+@media(prefers-reduced-motion:no-preference){tbody tr{transition:background .1s}.tick td{animation:tick .9s ease-out}@keyframes tick{from{background:var(--tealbg)}}}
 </style>
 </head>
 <body>
@@ -111,7 +111,7 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px sol
 <section class="view" id="v-overview">
   <div class="grid ov">
     <div class="p">
-      <h2>Watchlist <small id="wlt"></small></h2>
+      <h2>Watchlist <small><span id="live"></span> <span id="wlt"></span></small></h2>
       <div class="scroll"><table id="wl"><thead><tr><th>Symbol</th><th class="n">Last</th><th class="n">Chg %</th><th></th></tr></thead><tbody></tbody></table></div>
       <form id="addf"><input id="addi" aria-label="Add symbol" placeholder="Add: TSLA, ETH, USD/CAD"><button class="btn" type="submit">Add</button></form>
     </div>
@@ -205,7 +205,7 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px sol
 <section class="view" id="v-crypto">
   <div class="stats" id="cstats"></div>
   <div class="p">
-    <h2>Top 250 coins by market cap <small>CoinGecko, refreshed every 90 s</small></h2>
+    <h2>Top 250 coins by market cap <small>CoinGecko, refreshed every minute</small></h2>
     <div class="row" style="margin-bottom:8px"><input class="fi" id="cflt" placeholder="Filter by name or symbol" aria-label="Filter coins" style="max-width:320px"></div>
     <div class="scroll"><table id="ctab"><thead><tr>
       <th data-k="market_cap_rank" class="n">#</th><th data-k="name">Coin</th><th data-k="current_price" class="n">Price</th><th data-k="price_change_percentage_24h_in_currency" class="n">24h</th><th data-k="price_change_percentage_7d_in_currency" class="n">7d</th><th data-k="price_change_percentage_30d_in_currency" class="n">30d</th><th data-k="market_cap" class="n">Mkt cap</th><th data-k="total_volume" class="n">Volume 24h</th><th data-k="ath_change_percentage" class="n">From ATH</th>
@@ -285,11 +285,11 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px sol
       <tr><td class="mono">PORT, SCREEN, CRYPTO, FX, RATES, MACRO, CAL, NEWS, KEYS</td><td>Switch view</td></tr>
       <tr><td class="mono">NEWS NVDA</td><td>Company news (Finnhub key) or keyword search</td></tr>
     </tbody></table>
-    <p class="note">Press <kbd>/</kbd> anywhere to jump to the command bar. Quotes are delayed or end of day depending on the source; see Sources and keys.</p>
+    <p class="note">Press <kbd>/</kbd> anywhere to jump to the command bar. With a Finnhub key, US stock prices on your watchlist and portfolio stream live, trade by trade. Crypto refreshes every minute and currencies once a day.</p>
   </div>
 </section>
 </main>
-<footer>Kestrel uses free public data. Stock quotes may be delayed; FX rates are daily reference rates; macro data is annual. For information only, not investment advice.</footer>
+<footer>Kestrel uses free public data. With a Finnhub key, US stock prices stream live during market hours; crypto refreshes every minute; FX rates are daily reference rates; macro data is annual. For information only, not investment advice.</footer>
 
 <script>
 {
@@ -317,6 +317,7 @@ const SRC={
  tsyxml:{n:'US Treasury daily yield curve',u:'https://home.treasury.gov/resource-center/data-chart-center/interest-rates',use:'Daily par yield curve',key:'None'},
  ffcal:{n:'Forex Factory calendar feed',u:'https://www.forexfactory.com/calendar',use:'Economic calendar for the week (unofficial public feed)',key:'None'},
  gdelt:{n:'GDELT',u:'https://www.gdeltproject.org',use:'Keyword news search when no Finnhub key',key:'None'},
+ finnhubws:{n:'Finnhub live stream',u:'https://finnhub.io/docs/api/websocket-trades',use:'Trade-by-trade US stock prices for your watchlist and portfolio (up to 50 symbols)',key:'Same free Finnhub key'},
  finnhub:{n:'Finnhub',u:'https://finnhub.io',use:'Stock quotes, company ratios, screener, earnings and IPO calendar, news',key:'Free key'},
  twelve:{n:'Twelve Data',u:'https://twelvedata.com',use:'Stock price history; quotes if no Finnhub key',key:'Free key (demo works for a few symbols)'},
  sec:{n:'SEC EDGAR',u:'https://www.sec.gov/edgar/search/',use:'Company filings (opens on sec.gov; EDGAR does not allow browser-page requests)',key:'None, link only'}
@@ -334,7 +335,7 @@ function renderSources(){
   tb.innerHTML=Object.entries(SRC).map(([k,s])=>{
     const st=status[k];let cls='',txt='Not used yet';
     if(k==='sec'){cls='ok';txt='Link only'}
-    else if((k==='finnhub'&&!keys.finnhub)){cls='key';txt='Needs key'}
+    else if((k==='finnhub'||k==='finnhubws')&&!keys.finnhub){cls='key';txt='Needs key'}
     else if(st){cls=st.st;txt=st.st==='ok'?'Working, '+st.at.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):st.msg}
     return `<tr style="cursor:default"><td><a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a></td><td>${esc(s.use)}</td><td>${esc(s.key)}</td><td><span class="dot ${cls}"></span>${esc(txt)}</td></tr>`}).join('')}
 
@@ -420,9 +421,10 @@ function renderWatch(){
     else if(q){last=px(q.c);ch=pct(q.dp)}
     else if(w.t==='stock'&&!keys.finnhub&&!keys.twelve){last='<a href="#sources" class="meta">add key</a>'}
     const on=w.t===sel.t&&w.s===sel.s;
-    return `<tr data-i="${i}" tabindex="0" class="${on?'sel':''}"><td><b>${esc(label(w))}</b> <span class="meta">${w.t==='stock'?'':w.t==='fx'?'fx':'coin'}</span></td><td class="n">${last}</td><td class="n">${ch}</td><td class="n"><button class="x" data-del="${i}" aria-label="Remove ${esc(w.s)}">×</button></td></tr>`}).join('');
+    return `<tr data-i="${i}" tabindex="0" class="${on?'sel':''}${w.t==='stock'&&liveFlash[w.s]?' tick':''}"><td><b>${esc(label(w))}</b> <span class="meta">${w.t==='stock'?'':w.t==='fx'?'fx':'coin'}</span></td><td class="n">${last}</td><td class="n">${ch}</td><td class="n"><button class="x" data-del="${i}" aria-label="Remove ${esc(w.s)}">×</button></td></tr>`}).join('');
   $('#wlt').textContent=watch.length+' items';
   renderPortfolio();
+  wsSync();
 }
 $('#wl').addEventListener('click',e=>{
   const d=e.target.closest('[data-del]');if(d){watch.splice(+d.dataset.del,1);store.set('watch',watch);renderWatch();return}
@@ -523,7 +525,7 @@ function renderQuote(){
   if(w.t==='crypto'){const c=cgBy[w.s];name=c?c.name+' · rank '+c.market_cap_rank+' · USD':'Coin'}
   if(w.t==='fx'){name='Currency pair · ECB daily reference rate'+(fx?' · '+fx.date:'')}
   if(w.t==='stock'){name=(prof&&prof.sym===w.s&&prof.name)?prof.name+(prof.exchange?' · '+prof.exchange:''):'Stock or ETF · USD'}
-  $('#quote').innerHTML=`<span class="t">${esc(w.s)}</span><span class="px num">${q&&!q.bad?px(q.c):'—'}</span><span class="num">${q&&!q.bad?pct(q.dp)+' <span class="meta">1d</span>':''}</span><span class="num meta" id="rchg"></span><span class="nm">${esc(name)}</span>`;
+  $('#quote').innerHTML=`<span class="t">${esc(w.s)}</span><span class="px num" id="qpx">${q&&!q.bad?px(q.c):'—'}</span><span class="num" id="qch">${q&&!q.bad?pct(q.dp)+' <span class="meta">1d</span>':''}</span><span class="num meta" id="rchg"></span><span class="nm">${esc(name)}</span>`;
   paintChart();renderDetail();
 }
 let prof=null,metr=null;
@@ -832,6 +834,38 @@ async function loadEarn(){
   catch(e){$('#ipo').innerHTML=`<tbody><tr><td class="msg">IPO calendar unavailable: ${esc(e.message)}</td></tr></tbody>`}
 }
 
+/* ---------- live stock stream (Finnhub websocket) ---------- */
+let ws=null,wsSubs=new Set(),wsRetry=0,wsDirty=false,wsState='off',liveFlash={},lastTrade=0;
+function liveSyms(){return [...new Set([...watch,...pf,sel].filter(w=>w&&w.t==='stock').map(w=>w.s))].slice(0,50)}
+function renderLive(){const el=$('#live');if(!el)return;
+  if(!keys.finnhub){el.innerHTML='';return}
+  const quiet=wsState==='on'&&Date.now()-lastTrade>120000;
+  el.innerHTML=wsState==='on'?`<span class="dot ${quiet?'':'ok'}"></span>${quiet?'Live, no trades right now':'Live'}`:wsState==='connecting'?'<span class="dot key"></span>Connecting':'<span class="dot err"></span>Delayed, reconnecting';
+  el.title=wsState==='on'?'US stock prices stream trade by trade from Finnhub. Outside US market hours there are few or no trades.':'Prices refresh every 60 seconds until the live stream reconnects.'}
+function wsConnect(){
+  if(!keys.finnhub||!('WebSocket' in window)||ws)return;
+  try{ws=new WebSocket('wss://ws.finnhub.io?token='+encodeURIComponent(keys.finnhub))}catch(e){ws=null;return}
+  wsState='connecting';renderLive();
+  ws.onopen=()=>{wsRetry=0;wsState='on';wsSubs=new Set();wsSync();setStatus('finnhubws','ok','');renderLive()};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.type==='error'){setStatus('finnhubws','err',String(m.msg||'Stream error'));return}
+    if(m.type!=='trade'||!Array.isArray(m.data))return;
+    for(const t of m.data){const p=+t.p;if(!t.s||!(p>0))continue;const q=stockQ[t.s]||(stockQ[t.s]={});if(q.bad)delete q.bad;
+      if(q.lt&&t.t<q.lt)continue;q.c=p;q.lt=t.t;if(q.pc){q.d=p-q.pc;q.dp=(p/q.pc-1)*100}if(q.h&&p>q.h)q.h=p;if(q.l&&p<q.l)q.l=p;liveFlash[t.s]=1;lastTrade=Date.now()}
+    wsDirty=true};
+  ws.onclose=()=>{ws=null;wsSubs=new Set();if(wsState!=='stopped'){wsState='off';setStatus('finnhubws','err','Disconnected, retrying');renderLive();setTimeout(wsConnect,Math.min(60000,2000*2**wsRetry++))}};
+  ws.onerror=()=>{};
+}
+function wsSync(){if(!ws||ws.readyState!==1)return;const want=new Set(liveSyms());
+  for(const s of want)if(!wsSubs.has(s)){ws.send(JSON.stringify({type:'subscribe',symbol:s}));wsSubs.add(s)}
+  for(const s of [...wsSubs])if(!want.has(s)){ws.send(JSON.stringify({type:'unsubscribe',symbol:s}));wsSubs.delete(s)}}
+setInterval(()=>{renderLive();if(!wsDirty)return;wsDirty=false;
+  const ae=document.activeElement,keep=ae&&ae.closest&&ae.closest('#wl tr[data-i]')?ae.dataset.i:null;
+  renderWatch();if(keep!=null){const r=$(`#wl tr[data-i="${keep}"]`);if(r)r.focus()}
+  if(sel.t==='stock'&&liveFlash[sel.s]){const q=stockQ[sel.s];$('#qpx').textContent=px(q.c);$('#qch').innerHTML=q.dp!=null?pct(q.dp)+' <span class="meta">1d</span>':''}
+  if(location.hash==='#screener')renderScreener();
+  liveFlash={}},1000);
+
 /* ---------- clocks ---------- */
 const EX=[['New York','America/New_York',[9.5,16]],['London','Europe/London',[8,16.5]],['Tokyo','Asia/Tokyo',[9,15]]];
 function clocks(){$('#clocks').innerHTML=EX.map(([n,tz,[o,c]])=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,hour:'2-digit',minute:'2-digit',weekday:'short',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));const h=+p.hour+ +p.minute/60;const open=!['Sat','Sun'].includes(p.weekday)&&h>=o&&h<c;return `<span title="${open?'Regular session open':'Closed'} (holidays not counted)"><span class="dot ${open?'open':'closed'}"></span>${n} <b class="mono">${p.hour}:${p.minute}</b></span>`}).join('')}
@@ -880,7 +914,7 @@ loadFX().then(()=>{if(sel.t==='fx')loadChart()});
 loadStocks();loadProfile();
 if(sel.t==='stock'){loadChart()}
 if(sel.t!=='crypto')loadOvNews();
-setInterval(loadCG,90000);setInterval(loadStocks,60000);setInterval(loadFX,600000);
+setInterval(loadCG,60000);wsConnect();setInterval(loadStocks,60000);setInterval(loadFX,600000);
 }
 </script>
 </body>
