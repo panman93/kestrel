@@ -324,10 +324,13 @@ const SRC={
 };
 const status={};
 function setStatus(s,st,msg){status[s]={st,msg,at:new Date()};renderSources()}
-async function getJSON(src,url){
+const fhLog=[];
+async function fhSlot(low){for(;;){const now=Date.now();while(fhLog.length&&now-fhLog[0]>60000)fhLog.shift();if(fhLog.length<(low?35:55)){fhLog.push(now);return}await new Promise(r=>setTimeout(r,Math.max(300,60050-(now-fhLog[0]))))}}
+async function getJSON(src,url,low){
   let r;
+  if(src==='finnhub')await fhSlot(low);
   try{r=await fetch(url)}catch(e){setStatus(src,'err','Blocked or offline');throw new Error('blocked or offline')}
-  if(r.status===429){setStatus(src,'err','Rate limited, retrying later');throw new Error('rate limited, try again in a minute')}
+  if(r.status===429){setStatus(src,'err','Rate limited, retrying later');const er=new Error('rate limited, try again in a minute');er.code=429;throw er}
   if(!r.ok){let msg='HTTP '+r.status;try{const b=await r.json();msg=b.message||b.error||b.msg||msg}catch(e){}setStatus(src,'err',String(msg).slice(0,140));const er=new Error(String(msg).replace(/\*\*/g,''));er.code=r.status;throw er}
   const j=await r.json();setStatus(src,'ok','');return j}
 function renderSources(){
@@ -396,14 +399,19 @@ async function loadStocks(){
   const syms=[...new Set([...watch.filter(w=>w.t==='stock').map(w=>w.s),...pf.filter(w=>w.t==='stock').map(w=>w.s),...(sel.t==='stock'?[sel.s]:[])])];
   if(!syms.length)return;
   if(keys.finnhub){
-    for(const s of syms){
-      try{const q=await getJSON('finnhub',`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s)}&token=${encodeURIComponent(keys.finnhub)}`);
-        if(q&&q.c)stockQ[s]={c:q.c,dp:q.dp,d:q.d,h:q.h,l:q.l,o:q.o,pc:q.pc,t:q.t};else stockQ[s]={bad:1}}catch(e){}
-    }
-  }else if(keys.twelve){
-    try{const j=await getJSON('twelve',`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(syms.join(','))}&apikey=${encodeURIComponent(keys.twelve)}`);
-      const one=syms.length===1?{[syms[0]]:j}:j;
-      for(const s of syms){const q=one[s];if(q&&q.close)stockQ[s]={c:+q.close,dp:+q.percent_change,d:+q.change,h:+q.high,l:+q.low,o:+q.open,pc:+q.previous_close};}
+    await Promise.all(syms.map(async s=>{
+      for(let a=0;a<3;a++){
+        try{const q=await getJSON('finnhub',`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s)}&token=${encodeURIComponent(keys.finnhub)}`);
+          if(q&&q.c)stockQ[s]={c:q.c,dp:q.dp,d:q.d,h:q.h,l:q.l,o:q.o,pc:q.pc,t:q.t};else stockQ[s]={...(stockQ[s]||{}),bad:1,err:'Finnhub has no quote for this symbol on the free plan'};
+          renderWatch();return}
+        catch(e){stockQ[s]={...(stockQ[s]||{}),err:'Finnhub: '+e.message};if(e.code===429||!e.code)await new Promise(r=>setTimeout(r,4000*(a+1)));else return}
+      }}));
+  }
+  const miss=syms.filter(s=>!(stockQ[s]&&stockQ[s].c));
+  if(keys.twelve&&miss.length){
+    try{const j=await getJSON('twelve',`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(miss.join(','))}&apikey=${encodeURIComponent(keys.twelve)}`);
+      const one=miss.length===1?{[miss[0]]:j}:j;
+      for(const s of miss){const q=one[s];if(q&&q.close)stockQ[s]={c:+q.close,dp:+q.percent_change,d:+q.change,h:+q.high,l:+q.low,o:+q.open,pc:+q.previous_close,via:'Twelve Data'}}
     }catch(e){}
   }
   renderWatch();if(sel.t==='stock')renderQuote();
@@ -417,8 +425,9 @@ function quoteOf(w){
 function renderWatch(){
   $('#wl tbody').innerHTML=watch.map((w,i)=>{
     const q=quoteOf(w);let last='—',ch='<span class="mute">—</span>';
-    if(q&&q.bad){last='<span class="mute">unknown</span>'}
-    else if(q){last=px(q.c);ch=pct(q.dp)}
+    if(q&&q.c){last=px(q.c);ch=pct(q.dp)}
+    else if(q&&q.bad){last=`<span class="mute" title="${esc(q.err||'')}">no data</span>`}
+    else if(q&&q.err){last=`<a href="#sources" class="meta" title="${esc(q.err)}">error</a>`}
     else if(w.t==='stock'&&!keys.finnhub&&!keys.twelve){last='<a href="#sources" class="meta">add key</a>'}
     const on=w.t===sel.t&&w.s===sel.s;
     return `<tr data-i="${i}" tabindex="0" class="${on?'sel':''}${w.t==='stock'&&liveFlash[w.s]?' tick':''}"><td><b>${esc(label(w))}</b> <span class="meta">${w.t==='stock'?'':w.t==='fx'?'fx':'coin'}</span></td><td class="n">${last}</td><td class="n">${ch}</td><td class="n"><button class="x" data-del="${i}" aria-label="Remove ${esc(w.s)}">×</button></td></tr>`}).join('');
@@ -735,9 +744,9 @@ async function loadScreener(){
     if(run!==sRun)return;
     const tk=encodeURIComponent(keys.finnhub),d=scr[s]=scr[s]||{};
     try{
-      if(k==='m'){const j=await getJSON('finnhub',`https://finnhub.io/api/v1/stock/metric?symbol=${encodeURIComponent(s)}&metric=all&token=${tk}`);const m=j.metric||{};
+      if(k==='m'){const j=await getJSON('finnhub',`https://finnhub.io/api/v1/stock/metric?symbol=${encodeURIComponent(s)}&metric=all&token=${tk}`,true);const m=j.metric||{};
         Object.assign(d,{at:Date.now(),cap:m.marketCapitalization?m.marketCapitalization*1e6:null,pe:m.peTTM??m.peBasicExclExtraTTM??null,dy:m.dividendYieldIndicatedAnnual??null,r52:m['52WeekPriceReturnDaily']??null,hi:m['52WeekHigh']??null,rg:m.revenueGrowthTTMYoy??null,beta:m.beta??null})}
-      else{const q=await getJSON('finnhub',`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s)}&token=${tk}`);if(q&&q.c){d.q={c:q.c,dp:q.dp};d.qa=Date.now();stockQ[s]={c:q.c,dp:q.dp,d:q.d,h:q.h,l:q.l,o:q.o,pc:q.pc}}}
+      else{const q=await getJSON('finnhub',`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s)}&token=${tk}`,true);if(q&&q.c){d.q={c:q.c,dp:q.dp};d.qa=Date.now();stockQ[s]={c:q.c,dp:q.dp,d:q.d,h:q.h,l:q.l,o:q.o,pc:q.pc}}}
     }catch(e){if(/rate/.test(e.message)){$('#sprog').textContent='Finnhub rate limit reached, pausing 30 seconds…';await sleep(30000)}}
     done++;$('#sprog').textContent=`Loading ${done} of ${jobs.length} requests, about ${Math.ceil((jobs.length-done)*1.5/60)} min left`;
     if(done%10===0){store.set('scr',scr);renderScreener()}
