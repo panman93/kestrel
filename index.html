@@ -180,6 +180,10 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px sol
     <div class="scroll" style="margin-top:12px"><table id="ytab"></table></div>
     <p class="note" id="ynote"></p>
   </div>
+  <div class="p" style="margin-top:12px">
+    <h2>Live Treasury ETF prices <small>Finnhub live trades; prices up means yields down</small></h2>
+    <div class="scroll"><table id="yetf"></table></div>
+  </div>
 </section>
 
 <section class="view" id="v-calendar">
@@ -799,23 +803,46 @@ async function auctionCurve(before){
 async function curveAuctions(){
   const L=await auctionCurve(),Y=await auctionCurve(ymd(daysAgo(365)));
   return {src:'latest Treasury auction results (fallback)',curves:[{name:'Latest',date:L.date,y:L.y},{name:'Year ago',date:Y.date,y:Y.y}]}}
-let yData=null;
-async function loadRates(){
-  $('#ychart').innerHTML='<text x="12" y="28">Loading Treasury yields…</text>';
-  try{yData=await curveXML()}catch(e){try{yData=await curveAuctions()}catch(e2){$('#ychart').innerHTML='<text x="12" y="28">Treasury yield data unavailable. See Sources and keys.</text>';return}}
-  const L=yData.curves[0].y,g=k=>L[YT.findIndex(t=>t[0]===k)];
-  const sp=(a,b)=>g(a)!=null&&g(b)!=null?(g(a)-g(b))*100:null;
-  const s1=sp('10Y','2Y'),s2=sp('10Y','3M');
-  const bp=v=>v==null?'—':(v>=0?'+':'−')+nf(Math.abs(v),0)+' bp';
-  $('#ystats').innerHTML=[['10-year yield',g('10Y')!=null?nf(g('10Y'),2)+'%':'—',''],['2-year yield',g('2Y')!=null?nf(g('2Y'),2)+'%':'—',''],['10Y minus 2Y',bp(s1),s1==null?'':s1<0?'Inverted':'Normal slope'],['10Y minus 3M',bp(s2),s2==null?'':s2<0?'Inverted':'Normal slope']].map(s=>`<div class="stat"><span>${s[0]}</span><b class="num">${s[1]}</b><span>${s[2]}</span></div>`).join('');
-  $('#ysrc').textContent=yData.src+' · '+yData.curves[0].date;
-  $('#ytab').innerHTML=`<thead><tr><th>Maturity</th>${yData.curves.map(c=>`<th class="n">${esc(c.name)} <span class="meta">${esc(c.date||'')}</span></th>`).join('')}${yData.curves.slice(1).map(c=>`<th class="n">Change vs ${esc(c.name.toLowerCase())}</th>`).join('')}</tr></thead><tbody>`+
-    YT.map((t,i)=>`<tr style="cursor:default"><td><b>${t[0]}</b></td>${yData.curves.map(c=>`<td class="n">${c.y[i]!=null?nf(c.y[i],2)+'%':'—'}</td>`).join('')}${yData.curves.slice(1).map(c=>{const d=L[i]!=null&&c.y[i]!=null?(L[i]-c.y[i])*100:null;return `<td class="n ${d==null?'':d>=0?'up':'down'}">${bp(d)}</td>`}).join('')}</tr>`).join('')+'</tbody>';
-  $('#ynote').textContent=yData.src.includes('auction')?'The daily Treasury curve feed could not be reached from this browser, so this curve uses the most recent auction yield for each maturity. Auction dates differ by maturity.':'Par yields from the US Treasury, published each business day after the close. Spacing on the chart is by maturity order, not time.';
-  paintRates();
+let yData=null,yChecked=0,yTimer=null;
+const RETF=[['SHY','1–3 year Treasuries',1.9,['1Y','2Y']],['IEI','3–7 year Treasuries',4.4,['3Y','5Y']],['IEF','7–10 year Treasuries',7.1,['7Y','10Y']],['TLH','10–20 year Treasuries',13.5,['20Y']],['TLT','20+ year Treasuries',16.5,['30Y']]];
+const etDate=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(ms?new Date(ms):new Date());
+const bp=v=>v==null||isNaN(v)?'—':(v>=0?'+':'−')+nf(Math.abs(v),0)+' bp';
+async function loadRates(quiet){
+  if(!quiet)$('#ychart').innerHTML='<text x="12" y="28">Loading Treasury yields…</text>';
+  try{yData=await curveXML()}catch(e){try{yData=await curveAuctions()}catch(e2){if(!yData)$('#ychart').innerHTML='<text x="12" y="28">Treasury yield data unavailable. See Sources and keys.</text>';return}}
+  yChecked=Date.now();renderRates();
 }
-function paintRates(){if(!yData)return;const cols=['var(--teal)','#c2410c','var(--mute)'];
-  drawChart($('#ychart'),$('#ytip'),yData.curves.map((c,k)=>({name:c.name,color:cols[k],pts:c.y.map((v,i)=>[i,v]).filter(p=>p[1]!=null)})),(t)=>YT[Math.round(t)]?YT[Math.round(t)][0]:'',v=>nf(v,2)+'%',YT.map((t,i)=>i).filter(i=>[0,2,5,6,8,10,11,12].includes(i)))}
+async function loadRateEtfs(){
+  if(!keys.finnhub)return;
+  for(const [s] of RETF){try{const q=await getJSON('finnhub',`https://finnhub.io/api/v1/quote?symbol=${s}&token=${encodeURIComponent(keys.finnhub)}`);if(q&&q.c){const o=stockQ[s]||{};stockQ[s]={...o,c:o.lt&&o.lt>q.t*1000?o.c:q.c,pc:q.pc,h:q.h,l:q.l,o:q.o,t:q.t};const n=stockQ[s];n.d=n.c-n.pc;n.dp=(n.c/n.pc-1)*100}}catch(e){}}
+  renderRates();
+}
+function ratesOn(){return location.hash==='#rates'}
+function startRates(){if(yTimer)return;yTimer=setInterval(()=>{if(!ratesOn())return;loadRateEtfs();if(Date.now()-yChecked>15*60000)loadRates(true)},60000);loadRateEtfs();wsSync()}
+function estCurve(){
+  if(!yData||!keys.finnhub)return null;const L=yData.curves[0];
+  if(L.date>=etDate())return null; // today's close is already in the official curve
+  const y=L.y.slice();let any=false;
+  for(const [s,,D,ts] of RETF){const q=stockQ[s];if(!q||!q.c||!q.pc)continue;const tm=q.lt||(q.t?q.t*1000:0);if(!tm||etDate(tm)<=L.date)continue;const d=-(q.c/q.pc-1)/D*100;for(const t of ts){const i=YT.findIndex(x=>x[0]===t);if(y[i]!=null){y[i]+=d;any=true}}}
+  return any?{name:'Live estimate',date:'now',y,est:1}:null}
+function renderRates(){
+  if(!yData)return;const E=estCurve(),cur=[...(E?[E]:[]),...yData.curves];
+  const L=(E||yData.curves[0]).y,O=yData.curves[0].y,g=(Y,k)=>Y[YT.findIndex(t=>t[0]===k)];
+  const sp=(a,b)=>g(L,a)!=null&&g(L,b)!=null?(g(L,a)-g(L,b))*100:null,s1=sp('10Y','2Y'),s2=sp('10Y','3M');
+  const yv=k=>g(L,k)!=null?nf(g(L,k),2)+'%':'—',sub=k=>E&&g(O,k)!=null?`Live estimate · ${bp((g(L,k)-g(O,k))*100)} vs official ${nf(g(O,k),2)}%`:'Official close, '+esc(yData.curves[0].date);
+  $('#ystats').innerHTML=[['10-year yield',yv('10Y'),sub('10Y')],['2-year yield',yv('2Y'),sub('2Y')],['10Y minus 2Y',bp(s1),s1==null?'':s1<0?'Inverted':'Normal slope'],['10Y minus 3M',bp(s2),s2==null?'':s2<0?'Inverted':'Normal slope']].map(s=>`<div class="stat"><span>${s[0]}</span><b class="num">${s[1]}</b><span>${s[2]}</span></div>`).join('');
+  $('#ysrc').textContent=(E?'Live estimate from Treasury ETF trades on top of ':'')+yData.src+' · '+yData.curves[0].date;
+  $('#ytab').innerHTML=`<thead><tr><th>Maturity</th>${cur.map(c=>`<th class="n">${esc(c.name)} <span class="meta">${c.est?'':esc(c.date||'')}</span></th>`).join('')}${yData.curves.slice(1).map(c=>`<th class="n">Change vs ${esc(c.name.toLowerCase())}</th>`).join('')}</tr></thead><tbody>`+
+    YT.map((t,i)=>`<tr style="cursor:default"><td><b>${t[0]}</b></td>${cur.map(c=>`<td class="n${c.est&&c.y[i]!==O[i]?'':''}">${c.y[i]!=null?nf(c.y[i],c.est?3:2)+'%':'—'}</td>`).join('')}${yData.curves.slice(1).map(c=>{const d=L[i]!=null&&c.y[i]!=null?(L[i]-c.y[i])*100:null;return `<td class="n ${d==null?'':d>=0?'up':'down'}">${bp(d)}</td>`}).join('')}</tr>`).join('')+'</tbody>';
+  const live=keys.finnhub?RETF.map(([s,n,D,ts])=>{const q=stockQ[s];const d=q&&q.c&&q.pc?-(q.c/q.pc-1)/D*1e4:null;return `<tr style="cursor:default"><td><b>${s}</b> <span class="meta">${esc(n)}</span></td><td>${ts.join(', ')}</td><td class="n">${q&&q.c?px(q.c):'—'}</td><td class="n">${q?pct(q.dp):'—'}</td><td class="n ${d==null?'':d>=0?'up':'down'}">${bp(d)}</td><td class="n meta">${q&&q.lt?esc(new Date(q.lt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})):q&&q.t?esc(new Date(q.t*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})):'—'}</td></tr>`}).join(''):'';
+  $('#yetf').innerHTML=keys.finnhub?`<thead><tr><th>ETF</th><th>Stands in for</th><th class="n">Last</th><th class="n">Today</th><th class="n">Implied yield move</th><th class="n">Last trade</th></tr></thead><tbody>${live}</tbody>`:'<tbody><tr><td class="msg"><b>Add a free Finnhub key</b> to see live yield estimates. <a href="#sources">Sources and keys</a></td></tr></tbody>';
+  $('#ynote').textContent=(yData.src.includes('auction')?'The daily Treasury curve feed could not be reached from this browser, so official values use the most recent auction yield for each maturity. ':'Official par yields are published by the US Treasury once each business day after the close; Kestrel checks for a new curve every 15 minutes. ')+
+    (E?'The live estimate moves the official 1-year to 30-year yields by how much Treasury ETFs have moved since yesterday\'s close, divided by each fund\'s approximate duration. It is an approximation that is usually within a few basis points; bills up to 6 months stay at the official value.':keys.finnhub&&yData.curves[0].date>=etDate()?'Today\'s official close is already published, so no live estimate is shown until the next session.':'')+
+    ` Last checked ${new Date(yChecked).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}.`;
+  paintRates(E);
+}
+function paintRates(){if(!yData)return;const E=estCurve(),cur=[...(E?[E]:[]),...yData.curves],cols=E?['var(--teal)','#7c3aed','#c2410c','var(--mute)']:['var(--teal)','#c2410c','var(--mute)'];
+  drawChart($('#ychart'),$('#ytip'),cur.map((c,k)=>({name:c.est?'Live':c.name,color:cols[k],pts:c.y.map((v,i)=>[i,v]).filter(p=>p[1]!=null)})),(t)=>YT[Math.round(t)]?YT[Math.round(t)][0]:'',v=>nf(v,2)+'%',YT.map((t,i)=>i).filter(i=>[0,2,5,6,8,10,11,12].includes(i)))}
 
 /* ---------- calendar ---------- */
 let eCty=store.get('ecty',['USD']),eImp=store.get('eimp',['High','Medium']),eData=null,emode=store.get('emode','mine'),earnData=null;
@@ -861,7 +888,7 @@ async function loadEarn(){
 
 /* ---------- live stock stream (Finnhub websocket) ---------- */
 let ws=null,wsSubs=new Set(),wsRetry=0,wsDirty=false,wsState='off',liveFlash={},lastTrade=0;
-function liveSyms(){return [...new Set([...watch,...pf,sel].filter(w=>w&&w.t==='stock').map(w=>w.s))].slice(0,50)}
+function liveSyms(){return [...new Set([...watch,...pf,sel].filter(w=>w&&w.t==='stock').map(w=>w.s).concat(location.hash==='#rates'?RETF.map(r=>r[0]):[]))].slice(0,50)}
 function renderLive(){const el=$('#live');if(!el)return;
   if(!keys.finnhub){el.innerHTML='';return}
   const quiet=wsState==='on'&&Date.now()-lastTrade>120000;
@@ -889,6 +916,7 @@ setInterval(()=>{renderLive();if(!wsDirty)return;wsDirty=false;
   renderWatch();if(keep!=null){const r=$(`#wl tr[data-i="${keep}"]`);if(r)r.focus()}
   if(sel.t==='stock'&&liveFlash[sel.s]){const q=stockQ[sel.s];$('#qpx').textContent=px(q.c);$('#qch').innerHTML=q.dp!=null?pct(q.dp)+' <span class="meta">1d</span>':''}
   if(location.hash==='#screener')renderScreener();
+  if(ratesOn()&&RETF.some(r=>liveFlash[r[0]]))renderRates();
   liveFlash={}},1000);
 
 /* ---------- clocks ---------- */
@@ -916,7 +944,7 @@ function route(){
   }
   if(v==='overview')requestAnimationFrame(paintChart);
   if(v==='macro')requestAnimationFrame(paintMacro);
-  if(v==='rates')requestAnimationFrame(paintRates);
+  if(v==='rates'){requestAnimationFrame(paintRates);startRates();wsSync()}
   if(v==='portfolio')renderPortfolio();
   if(v==='screener')renderScreener();
 }
