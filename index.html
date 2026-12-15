@@ -261,7 +261,7 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px sol
       <form id="keyf">
         <label for="k-finnhub">Finnhub key: stock quotes, company profile and ratios, market and company news. <a href="https://finnhub.io/register" target="_blank" rel="noopener">Get a free key</a></label>
         <input class="fi" id="k-finnhub" style="width:100%" spellcheck="false">
-        <label for="k-twelve">Twelve Data key: stock and ETF price history for charts. <a href="https://twelvedata.com/pricing" target="_blank" rel="noopener">Get a free key</a> (without one, the shared demo key charts only a few symbols such as AAPL)</label>
+        <label for="k-twelve">Twelve Data key: stock and ETF price history for charts only. Charts you have opened are saved, so switching back to them does not use up the free plan's 8 requests a minute. <a href="https://twelvedata.com/pricing" target="_blank" rel="noopener">Get a free key</a> (without one, the shared demo key charts only a few symbols such as AAPL)</label>
         <input class="fi" id="k-twelve" style="width:100%" spellcheck="false">
         <div class="row" style="margin-top:10px"><button class="btn on" type="submit">Save keys</button><button class="btn" type="button" id="kclr">Clear keys</button><span class="meta" id="ksav" style="align-self:center"></span></div>
       </form>
@@ -319,7 +319,7 @@ const SRC={
  gdelt:{n:'GDELT',u:'https://www.gdeltproject.org',use:'Keyword news search when no Finnhub key',key:'None'},
  finnhubws:{n:'Finnhub live stream',u:'https://finnhub.io/docs/api/websocket-trades',use:'Trade-by-trade US stock prices for your watchlist and portfolio (up to 50 symbols)',key:'Same free Finnhub key'},
  finnhub:{n:'Finnhub',u:'https://finnhub.io',use:'Stock quotes, company ratios, screener, earnings and IPO calendar, news',key:'Free key'},
- twelve:{n:'Twelve Data',u:'https://twelvedata.com',use:'Stock price history; quotes if no Finnhub key',key:'Free key (demo works for a few symbols)'},
+ twelve:{n:'Twelve Data',u:'https://twelvedata.com',use:'Stock price history for charts (saved after loading)',key:'Free key (demo works for a few symbols)'},
  sec:{n:'SEC EDGAR',u:'https://www.sec.gov/edgar/search/',use:'Company filings (opens on sec.gov; EDGAR does not allow browser-page requests)',key:'None, link only'}
 };
 const status={};
@@ -407,13 +407,6 @@ async function loadStocks(){
         catch(e){stockQ[s]={...(stockQ[s]||{}),err:'Finnhub: '+e.message};if(e.code===429||!e.code)await new Promise(r=>setTimeout(r,4000*(a+1)));else return}
       }}));
   }
-  const miss=syms.filter(s=>!(stockQ[s]&&stockQ[s].c));
-  if(keys.twelve&&miss.length){
-    try{const j=await getJSON('twelve',`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(miss.join(','))}&apikey=${encodeURIComponent(keys.twelve)}`);
-      const one=miss.length===1?{[miss[0]]:j}:j;
-      for(const s of miss){const q=one[s];if(q&&q.close)stockQ[s]={c:+q.close,dp:+q.percent_change,d:+q.change,h:+q.high,l:+q.low,o:+q.open,pc:+q.previous_close,via:'Twelve Data'}}
-    }catch(e){}
-  }
   renderWatch();if(sel.t==='stock')renderQuote();
 }
 
@@ -428,7 +421,7 @@ function renderWatch(){
     if(q&&q.c){last=px(q.c);ch=pct(q.dp)}
     else if(q&&q.bad){last=`<span class="mute" title="${esc(q.err||'')}">no data</span>`}
     else if(q&&q.err){last=`<a href="#sources" class="meta" title="${esc(q.err)}">error</a>`}
-    else if(w.t==='stock'&&!keys.finnhub&&!keys.twelve){last='<a href="#sources" class="meta">add key</a>'}
+    else if(w.t==='stock'&&!keys.finnhub){last='<a href="#sources" class="meta">add key</a>'}
     const on=w.t===sel.t&&w.s===sel.s;
     return `<tr data-i="${i}" tabindex="0" class="${on?'sel':''}${w.t==='stock'&&liveFlash[w.s]?' tick':''}"><td><b>${esc(label(w))}</b> <span class="meta">${w.t==='stock'?'':w.t==='fx'?'fx':'coin'}</span></td><td class="n">${last}</td><td class="n">${ch}</td><td class="n"><button class="x" data-del="${i}" aria-label="Remove ${esc(w.s)}">×</button></td></tr>`}).join('');
   $('#wlt').textContent=watch.length+' items';
@@ -492,6 +485,28 @@ const tfmt=(t,full)=>{const d=new Date(t);
   if(range==='1W'||range==='1M')return d.toLocaleDateString([], {month:'short',day:'numeric'});
   if(range==='5Y')return String(d.getFullYear());
   return d.toLocaleDateString([], {month:'short',year:'2-digit'})};
+/* ---------- stock chart cache and Twelve Data pacing ---------- */
+const tdLog=[],CC_TTL={'1D':120e3,'1W':600e3,'1M':216e5,'6M':216e5,'1Y':216e5,'5Y':864e5};
+let chartCache=store.get('cc',{});if(typeof chartCache!=='object'||!chartCache)chartCache={};
+function ccPut(k,pts){chartCache[k]={at:Date.now(),pts};const ks=Object.keys(chartCache).sort((a,b)=>chartCache[a].at-chartCache[b].at);while(ks.length>40)delete chartCache[ks.shift()];store.set('cc',chartCache)}
+async function tdSlot(onWait){for(;;){const now=Date.now();while(tdLog.length&&now-tdLog[0]>60000)tdLog.shift();if(tdLog.length<7){tdLog.push(now);return}const ms=60500-(now-tdLog[0]);if(onWait&&onWait(ms)===false)throw new Error('cancelled');await new Promise(r=>setTimeout(r,Math.min(ms,1000)))}}
+async function tdSeries(sym,iv,n,onWait){
+  const k=keys.twelve||'demo';
+  const need='Stock charts need a free Twelve Data key (the shared demo key only covers a few symbols such as AAPL). Get one at twelvedata.com, then paste it under Sources and keys.';
+  const lim='Twelve Data is still refusing requests (8 a minute on the free plan). Try again in a minute.';
+  for(let a=0;a<3;a++){
+    await tdSlot(onWait);
+    let j;
+    try{j=await getJSON('twelve',`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=${iv}&outputsize=${n}&apikey=${encodeURIComponent(k)}`)}
+    catch(e){if(e.code===429){while(tdLog.length<8)tdLog.push(Date.now());continue}if(!keys.twelve&&e.code)throw new Error(need);throw new Error(e.code===404?`Twelve Data has no price history for ${sym}.`:'Twelve Data: '+e.message)}
+    if(j.status==='error'||!Array.isArray(j.values)){
+      if(+j.code===429){while(tdLog.length<8)tdLog.push(Date.now());continue}
+      setStatus('twelve','err',String(j.message||'Error').replace(/\*\*/g,'').slice(0,140));if(!keys.twelve)throw new Error(need);
+      throw new Error(+j.code===404||+j.code===400?`Twelve Data has no price history for ${sym}.`:'Twelve Data: '+String(j.message||'error').replace(/\*\*/g,''))}
+    return j.values.map(v=>[new Date(v.datetime.replace(' ','T')+(v.datetime.length===10?'T12:00:00':'')).getTime(),+v.close]).reverse();
+  }
+  throw new Error(lim)}
+
 async function loadChart(){
   const tok=++chartTok,w=sel;const svg=$('#chart');
   svg.innerHTML='<text x="12" y="28">Loading chart…</text>';$('#chsrc').textContent='';
@@ -509,13 +524,12 @@ async function loadChart(){
       pts=Object.keys(j.rates).sort().map(d=>[new Date(d+'T12:00:00').getTime(),j.rates[d][b]]);src='ECB via Frankfurter, daily';
     }else{
       const [iv,n]={'1D':['5min',78],'1W':['30min',91],'1M':['1day',22],'6M':['1day',126],'1Y':['1day',252],'5Y':['1week',260]}[range];
-      const k=keys.twelve||'demo';
-      const need='Stock charts need a free Twelve Data key (the shared demo key only covers a few symbols such as AAPL). Get one at twelvedata.com, then paste it under Sources and keys.';
-      let j;try{j=await getJSON('twelve',`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(w.s)}&interval=${iv}&outputsize=${n}&apikey=${encodeURIComponent(k)}`)}
-      catch(e){if(!keys.twelve&&e.code)throw new Error(need);throw new Error(e.code===429?'Twelve Data rate limit (8 requests a minute on the free plan). Try again in a minute.':e.code===404?`Twelve Data has no price history for ${w.s}.`:'Twelve Data: '+e.message)}
-      if(j.status==='error'||!Array.isArray(j.values)){setStatus('twelve','err',String(j.message||'Error').replace(/\*\*/g,'').slice(0,140));if(!keys.twelve)throw new Error(need);throw new Error(+j.code===429?'Twelve Data rate limit (8 requests a minute on the free plan). Try again in a minute.':+j.code===404||+j.code===400?`Twelve Data has no price history for ${w.s}.`:'Twelve Data: '+String(j.message||'error').replace(/\*\*/g,''))}
-      pts=j.values.map(v=>[new Date(v.datetime.replace(' ','T')+(v.datetime.length===10?'T12:00:00':'')).getTime(),+v.close]).reverse();
-      src='Twelve Data'+(keys.twelve?'':' (demo key)')+', exchange time';
+      const key=w.s+'|'+range,hit=chartCache[key];
+      if(hit&&Date.now()-hit.at<CC_TTL[range]){pts=hit.pts;src='Twelve Data, saved '+ago(hit.at)}
+      else{
+        try{pts=await tdSeries(w.s,iv,n,ms=>{if(tok!==chartTok)return false;svg.innerHTML=`<text x="12" y="28">Waiting ${Math.ceil(ms/1000)} s for Twelve Data (the free plan allows 8 charts a minute)…</text>`;return true});ccPut(key,pts);src='Twelve Data'+(keys.twelve?'':' (demo key)')+', exchange time'}
+        catch(e){if(e.message==='cancelled')return;if(hit){pts=hit.pts;src='Twelve Data, saved copy from '+ago(hit.at)+' (could not refresh)'}else throw e}
+      }
     }
     if(tok!==chartTok)return;
     chartData={w,pts};$('#chsrc').textContent=src;
@@ -560,7 +574,7 @@ function renderDetail(){
     el.innerHTML=kv([['Rate',px(fxRate(a,b,fx.r))],['Previous fix',px(fxRate(a,b,fx.p))],['Inverse '+b+'/'+a,px(fxRate(b,a,fx.r))],['Fix date',fx.date]]);return}
   const q=stockQ[w.s];const edgar=`https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(w.s)}&type=&dateb=&owner=include&count=40`;
   const links=`<p class="note">Filings: <a href="${esc(edgar)}" target="_blank" rel="noopener">SEC EDGAR for ${esc(w.s)}</a>${prof&&safeUrl(prof.weburl)?` · <a href="${esc(safeUrl(prof.weburl))}" target="_blank" rel="noopener">Company site</a>`:''}</p>`;
-  if(!keys.finnhub&&!keys.twelve){el.innerHTML=`<p class="msg"><b>Add a free key</b> for stock quotes and company data. <a href="#sources">Sources and keys</a></p>`+links;return}
+  if(!keys.finnhub){el.innerHTML=`<p class="msg"><b>Add a free key</b> for stock quotes and company data. <a href="#sources">Sources and keys</a></p>`+links;return}
   const m=metr||{};
   el.innerHTML=kv([['Open',q&&q.o?px(q.o):'—'],['Day high',q&&q.h?px(q.h):'—'],['Day low',q&&q.l?px(q.l):'—'],['Prev close',q&&q.pc?px(q.pc):'—'],
     ['Market cap',prof&&prof.marketCapitalization?'$'+big(prof.marketCapitalization*1e6):'—'],['52w high',m['52WeekHigh']!=null?px(m['52WeekHigh']):'—'],['52w low',m['52WeekLow']!=null?px(m['52WeekLow']):'—'],
@@ -688,7 +702,7 @@ function renderPortfolio(){
   rows.sort((a,b)=>{const x=a[pfSort.k]??(pfSort.k==='s'?a.h.s:-Infinity),y=b[pfSort.k]??(pfSort.k==='s'?b.h.s:-Infinity);return (typeof x==='string'?x.localeCompare(y):x-y)*pfSort.d});
   const H=[['s','Holding'],['q','Qty'],['c','Avg cost'],['p','Last'],['v','Value'],['day','Today'],['pl','Gain or loss'],['plp','Return'],['w','Weight']];
   $('#ptab').innerHTML=pf.length?`<thead><tr>${H.map(h=>`<th data-k="${h[0]}" class="${h[0]==='s'?'':'n'}" style="cursor:pointer">${h[1]}</th>`).join('')}<th></th></tr></thead><tbody>`+rows.map(r=>`<tr data-i="${r.i}" tabindex="0"><td><b>${esc(r.h.s)}</b> <span class="meta">${r.h.t==='crypto'?'coin':r.h.t==='cash'?'cash':''}</span></td><td class="n">${nf(r.h.q,r.h.q%1?4:0)}</td><td class="n">${r.h.c?px(r.h.c):'—'}</td><td class="n">${r.q?px(r.q.c):'—'}</td><td class="n">${r.v!=null?'$'+nf(r.v,2):'—'}</td><td class="n">${r.day!=null&&r.h.t!=='cash'?`<span class="${r.day>=0?'up':'down'}">${r.day>=0?'+':'−'}${nf(Math.abs(r.day),2)}</span>`:'—'}</td><td class="n">${r.pl!=null&&r.h.t!=='cash'?`<span class="${r.pl>=0?'up':'down'}">${r.pl>=0?'+':'−'}${nf(Math.abs(r.pl),2)}</span>`:'—'}</td><td class="n">${r.h.t!=='cash'?pct(r.plp):'—'}</td><td class="n">${tv&&r.v!=null?nf(r.v/tv*100,1)+'%':'—'}</td><td class="n"><button class="x" data-pdel="${r.i}" aria-label="Remove ${esc(r.h.s)}">×</button></td></tr>`).join('')+'</tbody>'
-    :`<tbody><tr style="cursor:default"><td class="msg">No holdings yet. Add one below, or open "Back up or restore holdings" and load the example portfolio.${(!keys.finnhub&&!keys.twelve)?' Stock prices need a free key from Sources and keys.':''}</td></tr></tbody>`;
+    :`<tbody><tr style="cursor:default"><td class="msg">No holdings yet. Add one below, or open "Back up or restore holdings" and load the example portfolio.${(!keys.finnhub)?' Stock prices need a free key from Sources and keys.':''}</td></tr></tbody>`;
   const byH=rows.filter(r=>r.v).sort((a,b)=>b.v-a.v),byT={};for(const r of byH){const k=r.h.t==='stock'?'Stocks and ETFs':r.h.t==='crypto'?'Crypto':'Cash';byT[k]=(byT[k]||0)+r.v}
   const bar=(n,v)=>`<div><span>${esc(n)}</span><span><i style="width:${v/tv*100}%"></i></span><span class="num" style="text-align:right">${nf(v/tv*100,1)}%</span></div>`;
   $('#pbars').innerHTML=tv?'<p class="meta" style="margin:0 0 4px">By asset type</p>'+Object.entries(byT).sort((a,b)=>b[1]-a[1]).map(e=>bar(e[0],e[1])).join('')+'<p class="meta" style="margin:12px 0 4px">By holding</p>'+byH.map(r=>bar(r.h.s,r.v)).join(''):'<p class="msg">Allocation appears once holdings have prices.</p>';
