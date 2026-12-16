@@ -616,9 +616,18 @@ async function finnNews(cat,sym){
   const url=sym?`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(sym)}&from=${ymd(daysAgo(7))}&to=${ymd(new Date())}&token=${encodeURIComponent(keys.finnhub)}`
                :`https://finnhub.io/api/v1/news?category=${cat}&token=${encodeURIComponent(keys.finnhub)}`;
   const j=await getJSON('finnhub',url);return j.map(n=>({title:n.headline,url:n.url,src:n.source,t:n.datetime*1000})).sort((a,b)=>b.t-a.t)}
-async function gdelt(q){
-  const j=await getJSON('gdelt',`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q+' sourcelang:english')}&mode=artlist&maxrecords=40&format=json&sort=datedesc&timespan=3d`);
-  return (j.articles||[]).map(a=>{const s=String(a.seendate||'');const t=Date.UTC(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8),+s.slice(9,11),+s.slice(11,13));return {title:a.title,url:a.url,src:a.domain,t}})}
+let gdQ=Promise.resolve(),gdLast=0;
+function gdelt(q){const run=gdQ.then(()=>gdeltNow(q));gdQ=run.catch(()=>{});return run}
+async function gdeltNow(q){
+  const url=`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q+' sourcelang:english')}&mode=artlist&maxrecords=40&format=json&sort=datedesc&timespan=3d`;
+  for(let a=0;a<3;a++){
+    const wait=gdLast+5600-Date.now();if(wait>0)await new Promise(r=>setTimeout(r,wait));gdLast=Date.now();
+    let r,t;try{r=await fetch(url);t=await r.text()}catch(e){setStatus('gdelt','err','Blocked or offline');throw new Error('GDELT could not be reached')}
+    if(/limit requests|rate limit/i.test(t)||r.status===429){setStatus('gdelt','err','Rate limited, retrying');continue}
+    let j;try{j=JSON.parse(t)}catch(e){setStatus('gdelt','err','Unexpected reply');throw new Error('GDELT sent an unexpected reply')}
+    setStatus('gdelt','ok','');
+    return (j.articles||[]).map(x=>{const s=String(x.seendate||'');const tm=Date.UTC(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8),+s.slice(9,11),+s.slice(11,13));return {title:x.title,url:x.url,src:x.domain,t:tm}})}
+  throw new Error('GDELT is busy, try again shortly')}
 let ovNewsTok=0;
 async function loadOvNews(){
   const tok=++ovNewsTok,w=sel;$('#ovnews').innerHTML='<li class="msg">Loading…</li>';
@@ -964,15 +973,27 @@ async function loadTickerQuotes(){if(!keys.finnhub)return;for(const s of TK_STOC
 /* ---------- headline ticker (bottom) ---------- */
 let hlKey='';
 function tkSpeed(el,pps){requestAnimationFrame(()=>{const w=el.scrollWidth/2;if(w>0)el.style.animationDuration=Math.max(30,w/pps)+'s'})}
+let hlTimer=null;
+function showHeadlines(items,src){
+  const k=items.map(n=>n.url).join('|');$('#hls').textContent=src;if(k===hlKey)return;hlKey=k;
+  const h=items.map(n=>`<a class="hl" href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener"><b>${esc(n.src||'')}</b>${esc(n.title)}<span>${esc(ago(n.t))}</span></a>`).join('');
+  $('#hlt').innerHTML=`<div class="tkg">${h}</div><div class="tkg" aria-hidden="true">${h}</div>`;$('#hlt').querySelectorAll('[aria-hidden] a').forEach(a=>a.tabIndex=-1);tkSpeed($('#hlt'),70)}
 async function loadHeadlines(){
-  try{let items,src;
-    if(keys.finnhub){items=await finnNews('general');src='Finnhub'}else{items=await gdelt('("stock market" OR "wall street" OR "federal reserve" OR economy)');src='GDELT'}
-    items=items.filter(n=>n.title&&safeUrl(n.url)).slice(0,25);if(!items.length)return;
-    const k=items.map(n=>n.url).join('|');if(k===hlKey)return;hlKey=k;
-    const h=items.map(n=>`<a class="hl" href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener"><b>${esc(n.src||'')}</b>${esc(n.title)}<span>${esc(ago(n.t))}</span></a>`).join('');
-    $('#hlt').innerHTML=`<div class="tkg">${h}</div><div class="tkg" aria-hidden="true">${h}</div>`;$('#hlt').querySelectorAll('[aria-hidden] a').forEach(a=>a.tabIndex=-1);
-    $('#hls').textContent=src;tkSpeed($('#hlt'),70);
-  }catch(e){if(!hlKey)$('#hlt').innerHTML=`<span class="hl">Headlines unavailable: ${esc(e.message)}</span>`}
+  clearTimeout(hlTimer);
+  const tries=[];if(keys.finnhub)tries.push(['Finnhub',()=>finnNews('general')]);
+  tries.push(['GDELT',()=>gdelt('("stock market" OR "wall street" OR "federal reserve" OR economy)')]);
+  if(keys.finnhub)tries.push(['Finnhub',()=>finnNews('forex')]);
+  let errs=[];
+  for(const [src,f] of tries){
+    try{const items=(await f()).filter(n=>n.title&&safeUrl(n.url)).sort((a,b)=>b.t-a.t).slice(0,25);
+      if(items.length){showHeadlines(items,src);store.set('hl',{at:Date.now(),src,items});hlTimer=setTimeout(loadHeadlines,300000);return}
+      errs.push(src+': no stories')}
+    catch(e){errs.push(src+': '+e.message)}
+  }
+  const c=store.get('hl',null);
+  if(c&&Array.isArray(c.items)&&c.items.length){showHeadlines(c.items,'saved '+ago(c.at))}
+  else if(!hlKey){$('#hlt').innerHTML=`<span class="hl" title="${esc(errs.join(' · '))}">Headlines are temporarily unavailable. Retrying in a minute.</span>`}
+  hlTimer=setTimeout(loadHeadlines,60000);
 }
 
 /* ---------- clocks ---------- */
@@ -1018,7 +1039,7 @@ addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|SELECT|TEXTAREA/.test(doc
 
 /* ---------- boot ---------- */
 buildTicker();renderRanges();renderWatch();renderSources();clocks();setInterval(clocks,20000);route();renderQuote();
-loadTickerQuotes();setInterval(loadTickerQuotes,300000);loadHeadlines();setInterval(loadHeadlines,300000);if(!yData)loadRates(true);setInterval(renderTicker,5000);
+loadTickerQuotes();setInterval(loadTickerQuotes,300000);{const c=store.get('hl',null);if(c&&Array.isArray(c.items)&&c.items.length)showHeadlines(c.items,'saved '+ago(c.at))}setTimeout(loadHeadlines,keys.finnhub?1500:7000);if(!yData)loadRates(true);setInterval(renderTicker,5000);
 loadCG().then(()=>{loadChart();if(sel.t==='crypto')loadOvNews()});
 loadFX().then(()=>{if(sel.t==='fx')loadChart()});
 loadStocks();loadProfile();
