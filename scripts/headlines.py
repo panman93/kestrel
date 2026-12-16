@@ -13,9 +13,7 @@ FEEDS = [
     ("CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258"),
     ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories"),
     ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_marketpulse"),
-    ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex"),
     ("Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml"),
-    ("Nasdaq", "https://www.nasdaq.com/feed/rssoutbound?category=Markets"),
     ("Investing.com", "https://www.investing.com/rss/news_25.rss"),
 ]
 UA = "Mozilla/5.0 (compatible; KestrelHeadlines/1.0; +https://github.com/panman93/kestrel)"

@@ -354,7 +354,7 @@ const SRC={
  treasury:{n:'US Treasury Fiscal Data',u:'https://fiscaldata.treasury.gov',use:'Federal debt, average interest rates, auction yields (yield curve fallback)',key:'None'},
  tsyxml:{n:'US Treasury daily yield curve',u:'https://home.treasury.gov/resource-center/data-chart-center/interest-rates',use:'Daily par yield curve',key:'None'},
  ffcal:{n:'Forex Factory calendar feed',u:'https://www.forexfactory.com/calendar',use:'Economic calendar for the week (unofficial public feed)',key:'None'},
- kfeed:{n:'Kestrel news feed',u:'https://github.com/panman93/kestrel/blob/data/headlines.json',use:'Headlines from CNBC, MarketWatch, Yahoo Finance, the Fed and others, collected every 20 minutes',key:'None'},
+ kfeed:{n:'Kestrel news feed',u:'https://github.com/panman93/kestrel/blob/data/headlines.json',use:'Headlines from CNBC, MarketWatch, Investing.com and the Federal Reserve, collected every 20 minutes',key:'None'},
  gdelt:{n:'GDELT',u:'https://www.gdeltproject.org',use:'Keyword news search when no Finnhub key',key:'None'},
  finnhubws:{n:'Finnhub live stream',u:'https://finnhub.io/docs/api/websocket-trades',use:'Trade-by-trade US stock prices for your watchlist and portfolio (up to 50 symbols)',key:'Same free Finnhub key'},
  finnhub:{n:'Finnhub',u:'https://finnhub.io',use:'Stock quotes, company ratios, screener, earnings and IPO calendar, news',key:'Free key'},
@@ -647,7 +647,7 @@ async function loadOvNews(){
   const tok=++ovNewsTok,w=sel;$('#ovnews').innerHTML='<li class="msg">Loading…</li>';
   try{let items,src;
     if(keys.finnhub){if(w.t==='stock'){items=await finnNews(null,w.s);src='Finnhub · '+w.s}else{items=await finnNews(w.t==='crypto'?'crypto':'forex');src='Finnhub · '+(w.t==='crypto'?'crypto':'forex')}}
-    else{const q=w.t==='crypto'?`(${(cgBy[w.s]&&cgBy[w.s].name)||w.s} OR crypto)`:w.t==='fx'?'(forex OR "exchange rate" OR "central bank")':'("stock market" OR "wall street" OR stocks)';try{if(w.t==='crypto')throw 0;items=await kfeed();src='CNBC, MarketWatch, Yahoo and more'}catch(e){items=await gdelt(q);src='GDELT keyword search'}}
+    else{const q=w.t==='crypto'?`(${(cgBy[w.s]&&cgBy[w.s].name)||w.s} OR crypto)`:w.t==='fx'?'(forex OR "exchange rate" OR "central bank")':'("stock market" OR "wall street" OR stocks)';try{if(w.t==='crypto')throw 0;items=await kfeed();src='CNBC, MarketWatch, Investing.com and the Fed'}catch(e){items=await gdelt(q);src='GDELT keyword search'}}
     if(tok!==ovNewsTok)return;$('#nsrc').textContent=src;$('#ovnews').innerHTML=newsHTML(items.slice(0,15));
   }catch(e){if(tok===ovNewsTok)$('#ovnews').innerHTML=`<li class="msg">News unavailable: ${esc(e.message)}</li>`}
 }
@@ -660,7 +660,7 @@ async function loadNews(q){
   try{let items,src;
     if(q){const w=parse(q);if(keys.finnhub&&w&&w.t==='stock'&&/^[A-Z.]{1,6}$/.test(w.s)){items=await finnNews(null,w.s);src='Finnhub company news · '+w.s}else{items=await gdelt(q);src='GDELT search: '+q}}
     else if(keys.finnhub){items=await finnNews(NCATS[ncat][0]);src='Finnhub'}
-    else if(ncat===0){try{items=await kfeed();src='CNBC, MarketWatch, Yahoo, Fed and more'}catch(e){items=await gdelt(NCATS[0][0]);src='GDELT, last 3 days'}}
+    else if(ncat===0){try{items=await kfeed();src='CNBC, MarketWatch, Investing.com and the Fed'}catch(e){items=await gdelt(NCATS[0][0]);src='GDELT, last 3 days'}}
     else{items=await gdelt(NCATS[ncat][0]);src='GDELT, last 3 days'}
     $('#nsrc2').textContent=src;$('#nlist').innerHTML=newsHTML(items);
   }catch(e){$('#nlist').innerHTML=`<li class="msg">News unavailable: ${esc(e.message)}</li>`}
@@ -1010,7 +1010,7 @@ async function loadHeadlines(){
   const errs=keys.finnhub?[]:['Finnhub: no key saved on this device'];
   for(const [src,f] of tries){
     try{const items=(await f()).filter(n=>n.title&&safeUrl(n.url)).sort((a,b)=>b.t-a.t).slice(0,30);
-      if(items.length){showHeadlines(items,src==='Kestrel news feed'?'CNBC, MarketWatch, Yahoo and more':src);store.set('hl',{at:Date.now(),src,items});hlTimer=setTimeout(loadHeadlines,300000);return}
+      if(items.length){showHeadlines(items,src==='Kestrel news feed'?'CNBC, MarketWatch, Investing.com and the Fed':src);store.set('hl',{at:Date.now(),src,items});hlTimer=setTimeout(loadHeadlines,300000);return}
       errs.push(src+': no stories')}
     catch(e){errs.push(src+': '+e.message)}
   }
