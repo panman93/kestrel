@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kestrel market desk</title>
-<meta name="claude:search" content="A market terminal web app built on free data sources: watchlists, quotes, price charts, a portfolio tracker, a stock and crypto screener, an FX cross-rate matrix, the Treasury yield curve, economic and earnings calendars, macro indicators and market news. You type tickers into a command bar and switch between views. Dense, clean desk layout in white or deep teal-black with teal accents. Similar to a professional financial data terminal.">
+<meta name="claude:search" content="A market terminal web app built on free data sources, with a scrolling price ticker at the top and a headlines ticker at the bottom: watchlists, quotes, price charts, a portfolio tracker, a stock and crypto screener, an FX cross-rate matrix, the Treasury yield curve, economic and earnings calendars, macro indicators and market news. You type tickers into a command bar and switch between views. Dense, clean desk layout in white or deep teal-black with teal accents. Similar to a professional financial data terminal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -94,6 +94,25 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 footer{padding:12px max(16px,2vw) 24px;font-size:12px;color:var(--mute);border-top:1px solid var(--rule)}
 kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px solid var(--rule);border-radius:4px;padding:0 5px;font-size:12px}
+#tk{flex:0 0 calc(100% + 2*max(16px,2vw));margin:0 calc(-1*max(16px,2vw)) -8px;background:rgba(0,0,0,.22);overflow:hidden;white-space:nowrap}
+#tkt{display:flex;width:max-content}
+.tkg{display:flex;flex:none}
+.ti{display:inline-flex;align-items:baseline;gap:7px;background:none;border:0;color:#fff;padding:7px 18px;font-size:13px;cursor:pointer;border-right:1px solid rgba(255,255,255,.14);min-height:34px}
+.ti b{font-weight:600;opacity:.85}.ti .v{font-weight:600}
+.ti .u{color:#8ff0c8}.ti .d{color:#ffb4ad}
+.ti:hover,.ti:focus-visible{background:rgba(255,255,255,.12);outline:none}
+#hlb{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:stretch;background:var(--teal);color:#fff;font-size:14px;padding-bottom:env(safe-area-inset-bottom,0px)}
+#hlb>strong{flex:none;display:flex;align-items:center;padding:0 14px;background:rgba(0,0,0,.25);font-size:13px;font-weight:600}
+#hlb>strong small{font-weight:400;opacity:.75;margin-left:6px}
+#hlw{flex:1;overflow:hidden;white-space:nowrap}
+#hlt{display:flex;width:max-content}
+.hl{display:inline-flex;align-items:center;gap:8px;color:#fff;text-decoration:none;padding:0 22px;min-height:40px;border-right:1px solid rgba(255,255,255,.16)}
+.hl b{font-weight:600;font-size:12px;opacity:.75}.hl span{font-size:12px;opacity:.65}
+.hl:hover,.hl:focus-visible{background:rgba(255,255,255,.12);text-decoration:underline;outline:none}
+body{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+@media(prefers-reduced-motion:no-preference){#tkt,#hlt{animation:tk 90s linear infinite}#tk:hover #tkt,#tk:focus-within #tkt,#hlw:hover #hlt,#hlw:focus-within #hlt{animation-play-state:paused}@keyframes tk{to{transform:translateX(-50%)}}}
+@media(prefers-reduced-motion:reduce){#tk,#hlw{overflow-x:auto;scrollbar-width:none}.tkg[aria-hidden]{display:none}}
+@media(max-width:600px){#hlb>strong small{display:none}}
 @media(max-width:600px){#clocks{display:none}table{font-size:13px}}
 @media(prefers-reduced-motion:no-preference){tbody tr{transition:background .1s}.tick td{animation:tick .9s ease-out}@keyframes tick{from{background:var(--tealbg)}}}
 </style>
@@ -103,6 +122,7 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px sol
   <h1>Kestrel <span>market desk</span></h1>
   <form id="cmdf" autocomplete="off"><input id="cmd" aria-label="Command" placeholder="Ticker or command: AAPL, BTC, EUR/USD, ADD TSLA, HELP   ( / )"></form>
   <div id="clocks"></div>
+  <div id="tk" aria-label="Market ticker"><div id="tkt"></div></div>
 </header>
 <nav id="nav">
   <a href="#overview">Overview</a><a href="#portfolio">Portfolio</a><a href="#screener">Screener</a><a href="#crypto">Crypto</a><a href="#fx">FX</a><a href="#rates">Rates</a><a href="#macro">Macro</a><a href="#calendar">Calendar</a><a href="#news">News</a><a href="#sources">Sources and keys</a><a href="#help">Help</a>
@@ -293,6 +313,7 @@ kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px sol
   </div>
 </section>
 </main>
+<div id="hlb" aria-label="Headlines ticker"><strong>Headlines<small id="hls"></small></strong><div id="hlw"><div id="hlt"><span class="hl">Loading headlines…</span></div></div></div>
 <footer>Kestrel uses free public data. With a Finnhub key, US stock prices stream live during market hours; crypto refreshes every minute; FX rates are daily reference rates; macro data is annual. For information only, not investment advice.</footer>
 
 <script>
@@ -429,6 +450,7 @@ function renderWatch(){
     const on=w.t===sel.t&&w.s===sel.s;
     return `<tr data-i="${i}" tabindex="0" class="${on?'sel':''}${w.t==='stock'&&liveFlash[w.s]?' tick':''}"><td><b>${esc(label(w))}</b> <span class="meta">${w.t==='stock'?'':w.t==='fx'?'fx':'coin'}</span></td><td class="n">${last}</td><td class="n">${ch}</td><td class="n"><button class="x" data-del="${i}" aria-label="Remove ${esc(w.s)}">×</button></td></tr>`}).join('');
   $('#wlt').textContent=watch.length+' items';
+  if(typeof renderTicker==='function'&&document.querySelector('#tkt .ti'))renderTicker();
   renderPortfolio();
   wsSync();
 }
@@ -888,7 +910,7 @@ async function loadEarn(){
 
 /* ---------- live stock stream (Finnhub websocket) ---------- */
 let ws=null,wsSubs=new Set(),wsRetry=0,wsDirty=false,wsState='off',liveFlash={},lastTrade=0;
-function liveSyms(){return [...new Set([...watch,...pf,sel].filter(w=>w&&w.t==='stock').map(w=>w.s).concat(location.hash==='#rates'?RETF.map(r=>r[0]):[]))].slice(0,50)}
+function liveSyms(){return [...new Set([...watch,...pf,sel].filter(w=>w&&w.t==='stock').map(w=>w.s).concat(TK_STOCKS,location.hash==='#rates'?RETF.map(r=>r[0]):[]))].slice(0,50)}
 function renderLive(){const el=$('#live');if(!el)return;
   if(!keys.finnhub){el.innerHTML='';return}
   const quiet=wsState==='on'&&Date.now()-lastTrade>120000;
@@ -917,7 +939,41 @@ setInterval(()=>{renderLive();if(!wsDirty)return;wsDirty=false;
   if(sel.t==='stock'&&liveFlash[sel.s]){const q=stockQ[sel.s];$('#qpx').textContent=px(q.c);$('#qch').innerHTML=q.dp!=null?pct(q.dp)+' <span class="meta">1d</span>':''}
   if(location.hash==='#screener')renderScreener();
   if(ratesOn()&&RETF.some(r=>liveFlash[r[0]]))renderRates();
+  if(TK_STOCKS.some(s=>liveFlash[s]))renderTicker();
   liveFlash={}},1000);
+
+/* ---------- ticker tape ---------- */
+const TK=[
+ {k:'SPY',n:'S&P 500',t:'stock'},{k:'QQQ',n:'Nasdaq 100',t:'stock'},{k:'DIA',n:'Dow',t:'stock'},{k:'IWM',n:'Russell 2000',t:'stock'},
+ {k:'US10Y',n:'US 10Y',t:'yield',m:'10Y'},{k:'US2Y',n:'US 2Y',t:'yield',m:'2Y'},
+ {k:'EFA',n:'Developed ex-US',t:'stock'},{k:'EEM',n:'Emerging mkts',t:'stock'},
+ {k:'GLD',n:'Gold',t:'stock'},{k:'SLV',n:'Silver',t:'stock'},{k:'USO',n:'Oil',t:'stock'},{k:'UNG',n:'Natural gas',t:'stock'},
+ {k:'EUR/USD',n:'EUR/USD',t:'fx'},{k:'USD/JPY',n:'USD/JPY',t:'fx'},{k:'GBP/USD',n:'GBP/USD',t:'fx'},{k:'USD/CNY',n:'USD/CNY',t:'fx'},
+ {k:'BTC',n:'Bitcoin',t:'crypto'},{k:'ETH',n:'Ether',t:'crypto'},{k:'SOL',n:'Solana',t:'crypto'}];
+const TK_STOCKS=TK.filter(x=>x.t==='stock').map(x=>x.k).concat(['SHY','IEF']);
+function tickItem(x){return `<button type="button" class="ti" data-k="${esc(x.k)}" title="${esc(x.n+(x.t==='stock'?' ('+x.k+' ETF)':''))}"><b>${esc(x.n)}</b><span class="v num">—</span><span class="c num"></span></button>`}
+function buildTicker(){const h=TK.map(tickItem).join('');$('#tkt').innerHTML=`<div class="tkg">${h}</div><div class="tkg" aria-hidden="true">${h}</div>`;tkSpeed($('#tkt'),45);$('#tkt').querySelectorAll('[aria-hidden] button').forEach(b=>b.tabIndex=-1)}
+function tickVal(x){
+  if(x.t==='yield'){if(!yData)return null;const i=YT.findIndex(t=>t[0]===x.m),E=estCurve(),O=yData.curves[0].y[i],P=(yData.curves[1]||{}).y;const v=E?E.y[i]:O;if(v==null)return null;
+    return {v:nf(v,2)+'%',c:E?bp((v-O)*100):'',dir:E?v-O:0}}
+  const q=quoteOf({t:x.t,s:x.k});if(!q||!q.c)return null;return {v:px(q.c),c:q.dp!=null?(q.dp>=0?'+':'')+nf(q.dp,2)+'%':'',dir:q.dp||0}}
+function renderTicker(){for(const x of TK){const r=tickVal(x);document.querySelectorAll(`#tkt .ti[data-k="${CSS.escape(x.k)}"]`).forEach(el=>{el.querySelector('.v').textContent=r?r.v:'—';const c=el.querySelector('.c');c.textContent=r?r.c:'';c.className='c num '+(r&&r.dir>0?'u':r&&r.dir<0?'d':'')})}}
+$('#tkt').addEventListener('click',e=>{const b=e.target.closest('.ti');if(!b)return;const x=TK.find(t=>t.k===b.dataset.k);if(!x)return;if(x.t==='yield'){location.hash='rates';return}select({t:x.t,s:x.k})});
+async function loadTickerQuotes(){if(!keys.finnhub)return;for(const s of TK_STOCKS){if(stockQ[s]&&stockQ[s].pc&&stockQ[s].qa&&Date.now()-stockQ[s].qa<240000)continue;try{const q=await getJSON('finnhub',`https://finnhub.io/api/v1/quote?symbol=${s}&token=${encodeURIComponent(keys.finnhub)}`);if(q&&q.c){const o=stockQ[s]||{};const live=o.lt&&o.lt>q.t*1000;stockQ[s]={...o,c:live?o.c:q.c,pc:q.pc,h:q.h,l:q.l,o:q.o,t:q.t,qa:Date.now()};const n=stockQ[s];n.dp=(n.c/n.pc-1)*100;n.d=n.c-n.pc;renderTicker()}}catch(e){}}}
+
+/* ---------- headline ticker (bottom) ---------- */
+let hlKey='';
+function tkSpeed(el,pps){requestAnimationFrame(()=>{const w=el.scrollWidth/2;if(w>0)el.style.animationDuration=Math.max(30,w/pps)+'s'})}
+async function loadHeadlines(){
+  try{let items,src;
+    if(keys.finnhub){items=await finnNews('general');src='Finnhub'}else{items=await gdelt('("stock market" OR "wall street" OR "federal reserve" OR economy)');src='GDELT'}
+    items=items.filter(n=>n.title&&safeUrl(n.url)).slice(0,25);if(!items.length)return;
+    const k=items.map(n=>n.url).join('|');if(k===hlKey)return;hlKey=k;
+    const h=items.map(n=>`<a class="hl" href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener"><b>${esc(n.src||'')}</b>${esc(n.title)}<span>${esc(ago(n.t))}</span></a>`).join('');
+    $('#hlt').innerHTML=`<div class="tkg">${h}</div><div class="tkg" aria-hidden="true">${h}</div>`;$('#hlt').querySelectorAll('[aria-hidden] a').forEach(a=>a.tabIndex=-1);
+    $('#hls').textContent=src;tkSpeed($('#hlt'),70);
+  }catch(e){if(!hlKey)$('#hlt').innerHTML=`<span class="hl">Headlines unavailable: ${esc(e.message)}</span>`}
+}
 
 /* ---------- clocks ---------- */
 const EX=[['New York','America/New_York',[9.5,16]],['London','Europe/London',[8,16.5]],['Tokyo','Asia/Tokyo',[9,15]]];
@@ -961,7 +1017,8 @@ $('#cmdf').addEventListener('submit',e=>{
 addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('#cmd').focus()}});
 
 /* ---------- boot ---------- */
-renderRanges();renderWatch();renderSources();clocks();setInterval(clocks,20000);route();renderQuote();
+buildTicker();renderRanges();renderWatch();renderSources();clocks();setInterval(clocks,20000);route();renderQuote();
+loadTickerQuotes();setInterval(loadTickerQuotes,300000);loadHeadlines();setInterval(loadHeadlines,300000);if(!yData)loadRates(true);setInterval(renderTicker,5000);
 loadCG().then(()=>{loadChart();if(sel.t==='crypto')loadOvNews()});
 loadFX().then(()=>{if(sel.t==='fx')loadChart()});
 loadStocks();loadProfile();
