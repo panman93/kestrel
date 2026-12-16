@@ -125,7 +125,7 @@ body{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
   <div id="tk" aria-label="Market ticker"><div id="tkt"></div></div>
 </header>
 <nav id="nav">
-  <a href="#overview">Overview</a><a href="#portfolio">Portfolio</a><a href="#screener">Screener</a><a href="#crypto">Crypto</a><a href="#fx">FX</a><a href="#rates">Rates</a><a href="#macro">Macro</a><a href="#calendar">Calendar</a><a href="#news">News</a><a href="#sources">Sources and keys</a><a href="#help">Help</a>
+  <a href="#overview">Overview</a><a href="#portfolio">Portfolio</a><a href="#screener">Screener</a><a href="#technicals">Technicals</a><a href="#crypto">Crypto</a><a href="#fx">FX</a><a href="#rates">Rates</a><a href="#macro">Macro</a><a href="#calendar">Calendar</a><a href="#news">News</a><a href="#sources">Sources and keys</a><a href="#help">Help</a>
 </nav>
 <main>
 <section class="view" id="v-overview">
@@ -226,6 +226,19 @@ body{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
   </div>
 </section>
 
+<section class="view" id="v-technicals">
+  <div class="p">
+    <h2>Moving averages <small id="tstat"></small></h2>
+    <form id="taf" class="row" style="margin-bottom:10px"><input class="fi" id="tai" placeholder="Add stocks: TSLA, AMZN, JPM" aria-label="Add stocks to technicals" style="max-width:360px"><button class="btn on">Add</button><span class="meta" id="tprog" style="align-self:center"></span></form>
+    <div class="scroll"><table id="ttab"></table></div>
+    <p class="note">Each cell shows the moving average and how far the latest price is above (green) or below (red) it. SMA is a simple average of daily closes; EMA weights recent days more. A golden cross is the 50-day SMA rising above the 200-day; a death cross is the reverse. Daily closes come from Twelve Data and are kept for 6 hours; the latest price updates live from Finnhub. Click a row to chart it.</p>
+  </div>
+  <div class="p" style="margin-top:12px">
+    <h2 id="tch-t">Price with 50 and 200-day averages</h2>
+    <div class="cw"><svg class="ch" id="tchart"></svg><div class="tip" id="ttip"></div></div>
+  </div>
+</section>
+
 <section class="view" id="v-crypto">
   <div class="stats" id="cstats"></div>
   <div class="p">
@@ -306,7 +319,7 @@ body{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
       <tr><td class="mono">BTC or BTC-USD</td><td>Open a coin. Plain tickers that match a top-30 coin open the coin; add -USD to force crypto, or S: to force a stock (S:LINK)</td></tr>
       <tr><td class="mono">EUR/USD or EURUSD</td><td>Open a currency pair</td></tr>
       <tr><td class="mono">ADD TSLA</td><td>Add to the watchlist (also DEL TSLA)</td></tr>
-      <tr><td class="mono">PORT, SCREEN, CRYPTO, FX, RATES, MACRO, CAL, NEWS, KEYS</td><td>Switch view</td></tr>
+      <tr><td class="mono">PORT, SCREEN, TECH, CRYPTO, FX, RATES, MACRO, CAL, NEWS, KEYS</td><td>Switch view</td></tr>
       <tr><td class="mono">NEWS NVDA</td><td>Company news (Finnhub key) or keyword search</td></tr>
     </tbody></table>
     <p class="note">Press <kbd>/</kbd> anywhere to jump to the command bar. With a Finnhub key, US stock prices on your watchlist and portfolio stream live, trade by trade. Crypto refreshes every minute and currencies once a day.</p>
@@ -341,6 +354,7 @@ const SRC={
  treasury:{n:'US Treasury Fiscal Data',u:'https://fiscaldata.treasury.gov',use:'Federal debt, average interest rates, auction yields (yield curve fallback)',key:'None'},
  tsyxml:{n:'US Treasury daily yield curve',u:'https://home.treasury.gov/resource-center/data-chart-center/interest-rates',use:'Daily par yield curve',key:'None'},
  ffcal:{n:'Forex Factory calendar feed',u:'https://www.forexfactory.com/calendar',use:'Economic calendar for the week (unofficial public feed)',key:'None'},
+ kfeed:{n:'Kestrel news feed',u:'https://github.com/panman93/kestrel/blob/data/headlines.json',use:'Headlines from CNBC, MarketWatch, Yahoo Finance, the Fed and others, collected every 20 minutes',key:'None'},
  gdelt:{n:'GDELT',u:'https://www.gdeltproject.org',use:'Keyword news search when no Finnhub key',key:'None'},
  finnhubws:{n:'Finnhub live stream',u:'https://finnhub.io/docs/api/websocket-trades',use:'Trade-by-trade US stock prices for your watchlist and portfolio (up to 50 symbols)',key:'Same free Finnhub key'},
  finnhub:{n:'Finnhub',u:'https://finnhub.io',use:'Stock quotes, company ratios, screener, earnings and IPO calendar, news',key:'Free key'},
@@ -421,7 +435,7 @@ async function loadFX(){
 }
 const fxRate=(a,b,set)=>set[b]/set[a];
 async function loadStocks(){
-  const syms=[...new Set([...watch.filter(w=>w.t==='stock').map(w=>w.s),...pf.filter(w=>w.t==='stock').map(w=>w.s),...(sel.t==='stock'?[sel.s]:[])])];
+  const syms=[...new Set([...watch.filter(w=>w.t==='stock').map(w=>w.s),...pf.filter(w=>w.t==='stock').map(w=>w.s),...(sel.t==='stock'?[sel.s]:[]),...(location.hash==='#technicals'?tList:[])])];
   if(!syms.length)return;
   if(keys.finnhub){
     await Promise.all(syms.map(async s=>{
@@ -499,7 +513,7 @@ function hover(svg,e){
   c.tip.innerHTML=`${esc(c.tf(p0[0],true))}<br>`+rows.map(r=>(c.series.length>1?esc(r.s.name)+' ':'')+esc(c.vf(r.p[1]))).join('<br>');
   const tw=c.tip.offsetWidth;c.tip.style.left=Math.min(Math.max(0,x+10),r.width-tw)+'px';c.tip.style.top='8px';
 }
-for(const id of ['chart','mchart','ychart']){const s=$('#'+id);s.addEventListener('pointermove',e=>hover(s,e));s.addEventListener('pointerleave',()=>{if(s._c){s._c.tip.style.display='none';const l=s.querySelector('line[id$="-x"]');if(l)l.setAttribute('visibility','hidden')}})}
+for(const id of ['chart','mchart','ychart','tchart']){const s=$('#'+id);s.addEventListener('pointermove',e=>hover(s,e));s.addEventListener('pointerleave',()=>{if(s._c){s._c.tip.style.display='none';const l=s.querySelector('line[id$="-x"]');if(l)l.setAttribute('visibility','hidden')}})}
 
 const RANGES=['1D','1W','1M','6M','1Y','5Y'];
 let chartData=null,chartTok=0;
@@ -567,7 +581,7 @@ function paintChart(){
   drawChart($('#chart'),$('#tip'),[{name:chartData.w.s,color:up?'var(--up)':'var(--down)',pts:p}],tfmt,v=>px(v));
   const ch=p.length>1?(p[p.length-1][1]/p[0][1]-1)*100:null;const el=$('#rchg');if(el)el.innerHTML=ch==null?'':`${range} ${pct(ch)}`;
 }
-const cro=new ResizeObserver(()=>{paintChart();paintMacro();if(typeof paintRates==='function')paintRates()});cro.observe($('#chart'));cro.observe($('#mchart'));
+const cro=new ResizeObserver(()=>{paintChart();paintMacro();if(typeof paintRates==='function')paintRates();if(typeof paintTech==='function'&&document.querySelector('#v-technicals.on'))paintTech()});cro.observe($('#chart'));cro.observe($('#mchart'));cro.observe($('#tchart'));
 
 /* ---------- quote & detail ---------- */
 let detailTok=0;
@@ -633,7 +647,7 @@ async function loadOvNews(){
   const tok=++ovNewsTok,w=sel;$('#ovnews').innerHTML='<li class="msg">Loading…</li>';
   try{let items,src;
     if(keys.finnhub){if(w.t==='stock'){items=await finnNews(null,w.s);src='Finnhub · '+w.s}else{items=await finnNews(w.t==='crypto'?'crypto':'forex');src='Finnhub · '+(w.t==='crypto'?'crypto':'forex')}}
-    else{const q=w.t==='crypto'?`(${(cgBy[w.s]&&cgBy[w.s].name)||w.s} OR crypto)`:w.t==='fx'?'(forex OR "exchange rate" OR "central bank")':'("stock market" OR "wall street" OR stocks)';items=await gdelt(q);src='GDELT keyword search'}
+    else{const q=w.t==='crypto'?`(${(cgBy[w.s]&&cgBy[w.s].name)||w.s} OR crypto)`:w.t==='fx'?'(forex OR "exchange rate" OR "central bank")':'("stock market" OR "wall street" OR stocks)';try{if(w.t==='crypto')throw 0;items=await kfeed();src='CNBC, MarketWatch, Yahoo and more'}catch(e){items=await gdelt(q);src='GDELT keyword search'}}
     if(tok!==ovNewsTok)return;$('#nsrc').textContent=src;$('#ovnews').innerHTML=newsHTML(items.slice(0,15));
   }catch(e){if(tok===ovNewsTok)$('#ovnews').innerHTML=`<li class="msg">News unavailable: ${esc(e.message)}</li>`}
 }
@@ -646,6 +660,7 @@ async function loadNews(q){
   try{let items,src;
     if(q){const w=parse(q);if(keys.finnhub&&w&&w.t==='stock'&&/^[A-Z.]{1,6}$/.test(w.s)){items=await finnNews(null,w.s);src='Finnhub company news · '+w.s}else{items=await gdelt(q);src='GDELT search: '+q}}
     else if(keys.finnhub){items=await finnNews(NCATS[ncat][0]);src='Finnhub'}
+    else if(ncat===0){try{items=await kfeed();src='CNBC, MarketWatch, Yahoo, Fed and more'}catch(e){items=await gdelt(NCATS[0][0]);src='GDELT, last 3 days'}}
     else{items=await gdelt(NCATS[ncat][0]);src='GDELT, last 3 days'}
     $('#nsrc2').textContent=src;$('#nlist').innerHTML=newsHTML(items);
   }catch(e){$('#nlist').innerHTML=`<li class="msg">News unavailable: ${esc(e.message)}</li>`}
@@ -919,7 +934,7 @@ async function loadEarn(){
 
 /* ---------- live stock stream (Finnhub websocket) ---------- */
 let ws=null,wsSubs=new Set(),wsRetry=0,wsDirty=false,wsState='off',liveFlash={},lastTrade=0;
-function liveSyms(){return [...new Set([...watch,...pf,sel].filter(w=>w&&w.t==='stock').map(w=>w.s).concat(TK_STOCKS,location.hash==='#rates'?RETF.map(r=>r[0]):[]))].slice(0,50)}
+function liveSyms(){return [...new Set([...watch,...pf,sel].filter(w=>w&&w.t==='stock').map(w=>w.s).concat(location.hash==='#technicals'?tList:[],TK_STOCKS,location.hash==='#rates'?RETF.map(r=>r[0]):[]))].slice(0,50)}
 function renderLive(){const el=$('#live');if(!el)return;
   if(!keys.finnhub){el.innerHTML='';return}
   const quiet=wsState==='on'&&Date.now()-lastTrade>120000;
@@ -949,6 +964,7 @@ setInterval(()=>{renderLive();if(!wsDirty)return;wsDirty=false;
   if(location.hash==='#screener')renderScreener();
   if(ratesOn()&&RETF.some(r=>liveFlash[r[0]]))renderRates();
   if(TK_STOCKS.some(s=>liveFlash[s]))renderTicker();
+  if(location.hash==='#technicals'&&tList.some(s=>liveFlash[s]))renderTech();
   liveFlash={}},1000);
 
 /* ---------- ticker tape ---------- */
@@ -974,25 +990,33 @@ async function loadTickerQuotes(){if(!keys.finnhub)return;for(const s of TK_STOC
 let hlKey='';
 function tkSpeed(el,pps){requestAnimationFrame(()=>{const w=el.scrollWidth/2;if(w>0)el.style.animationDuration=Math.max(30,w/pps)+'s'})}
 let hlTimer=null;
+async function kfeed(){
+  const urls=[`https://raw.githubusercontent.com/panman93/kestrel/data/headlines.json?t=${Math.floor(Date.now()/300000)}`];
+  let last;
+  for(const u of urls){try{const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+    if(!j||!Array.isArray(j.items)||!j.items.length)throw new Error('empty');
+    if(Date.now()-j.updated>6*3600e3)throw new Error('feed is '+Math.round((Date.now()-j.updated)/3600e3)+' h old');
+    setStatus('kfeed','ok','');return j.items.map(n=>({title:n.title,url:n.url,src:n.src,t:n.t}))}catch(e){last=e}}
+  setStatus('kfeed','err',last&&last.message==='Failed to fetch'?'Blocked or offline':String(last&&last.message));throw new Error(last&&last.message==='Failed to fetch'?'blocked or offline':String(last&&last.message))}
 function showHeadlines(items,src){
   const k=items.map(n=>n.url).join('|');$('#hls').textContent=src;if(k===hlKey)return;hlKey=k;
   const h=items.map(n=>`<a class="hl" href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener"><b>${esc(n.src||'')}</b>${esc(n.title)}<span>${esc(ago(n.t))}</span></a>`).join('');
-  $('#hlt').innerHTML=`<div class="tkg">${h}</div><div class="tkg" aria-hidden="true">${h}</div>`;$('#hlt').querySelectorAll('[aria-hidden] a').forEach(a=>a.tabIndex=-1);tkSpeed($('#hlt'),70)}
+  $('#hlt').style.animation='';$('#hlt').innerHTML=`<div class="tkg">${h}</div><div class="tkg" aria-hidden="true">${h}</div>`;$('#hlt').querySelectorAll('[aria-hidden] a').forEach(a=>a.tabIndex=-1);tkSpeed($('#hlt'),70)}
 async function loadHeadlines(){
   clearTimeout(hlTimer);
-  const tries=[];if(keys.finnhub)tries.push(['Finnhub',()=>finnNews('general')]);
+  const tries=[['Kestrel news feed',kfeed]];
+  if(keys.finnhub)tries.push(['Finnhub',()=>finnNews('general')]);
   tries.push(['GDELT',()=>gdelt('("stock market" OR "wall street" OR "federal reserve" OR economy)')]);
-  if(keys.finnhub)tries.push(['Finnhub',()=>finnNews('forex')]);
-  let errs=[];
+  const errs=keys.finnhub?[]:['Finnhub: no key saved on this device'];
   for(const [src,f] of tries){
-    try{const items=(await f()).filter(n=>n.title&&safeUrl(n.url)).sort((a,b)=>b.t-a.t).slice(0,25);
-      if(items.length){showHeadlines(items,src);store.set('hl',{at:Date.now(),src,items});hlTimer=setTimeout(loadHeadlines,300000);return}
+    try{const items=(await f()).filter(n=>n.title&&safeUrl(n.url)).sort((a,b)=>b.t-a.t).slice(0,30);
+      if(items.length){showHeadlines(items,src==='Kestrel news feed'?'CNBC, MarketWatch, Yahoo and more':src);store.set('hl',{at:Date.now(),src,items});hlTimer=setTimeout(loadHeadlines,300000);return}
       errs.push(src+': no stories')}
     catch(e){errs.push(src+': '+e.message)}
   }
   const c=store.get('hl',null);
   if(c&&Array.isArray(c.items)&&c.items.length){showHeadlines(c.items,'saved '+ago(c.at))}
-  else if(!hlKey){$('#hlt').innerHTML=`<span class="hl" title="${esc(errs.join(' · '))}">Headlines are temporarily unavailable. Retrying in a minute.</span>`}
+  else{hlKey='';$('#hls').textContent='';$('#hlt').innerHTML=`<span class="hl" style="white-space:normal">Headlines unavailable. ${esc(errs.join('. '))}. Retrying in a minute.</span>`;$('#hlt').style.animation='none'}
   hlTimer=setTimeout(loadHeadlines,60000);
 }
 
@@ -1006,7 +1030,7 @@ $('#keyf').addEventListener('submit',e=>{e.preventDefault();keys.finnhub=$('#k-f
 $('#kclr').addEventListener('click',()=>{store.set('finnhub','');store.set('twelve','');location.reload()});
 
 /* ---------- routing & command bar ---------- */
-const VIEWS=['overview','portfolio','screener','crypto','fx','rates','macro','calendar','news','sources','help'];const loaded={};
+const VIEWS=['overview','portfolio','screener','technicals','crypto','fx','rates','macro','calendar','news','sources','help'];const loaded={};
 function route(){
   const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
   document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
@@ -1024,11 +1048,12 @@ function route(){
   if(v==='rates'){requestAnimationFrame(paintRates);startRates();wsSync()}
   if(v==='portfolio')renderPortfolio();
   if(v==='screener')renderScreener();
+  if(v==='technicals'){loadTech();requestAnimationFrame(paintTech)}
 }
 addEventListener('hashchange',route);
 $('#cmdf').addEventListener('submit',e=>{
   e.preventDefault();const raw=$('#cmd').value.trim();if(!raw)return;const up=raw.toUpperCase();$('#cmd').value='';$('#cmd').blur();
-  const go={PORT:'portfolio',PF:'portfolio',PORTFOLIO:'portfolio',SCREEN:'screener',EQS:'screener',SCREENER:'screener',RATES:'rates',YC:'rates',CAL:'calendar',CALENDAR:'calendar',ECAL:'calendar',EARN:'calendar',CRYPTO:'crypto',FX:'fx',MACRO:'macro',ECO:'macro',NEWS:'news',KEYS:'sources',SRC:'sources',SOURCES:'sources',HELP:'help',HOME:'overview'};
+  const go={TECH:'technicals',TA:'technicals',MA:'technicals',TECHNICALS:'technicals',PORT:'portfolio',PF:'portfolio',PORTFOLIO:'portfolio',SCREEN:'screener',EQS:'screener',SCREENER:'screener',RATES:'rates',YC:'rates',CAL:'calendar',CALENDAR:'calendar',ECAL:'calendar',EARN:'calendar',CRYPTO:'crypto',FX:'fx',MACRO:'macro',ECO:'macro',NEWS:'news',KEYS:'sources',SRC:'sources',SOURCES:'sources',HELP:'help',HOME:'overview'};
   if(go[up]){location.hash=go[up];return}
   let m=up.match(/^ADD\s+(.+)$/);if(m){addWatch(parse(m[1]));return}
   m=up.match(/^(DEL|REMOVE)\s+(.+)$/);if(m){const w=parse(m[2]);if(w){watch=watch.filter(x=>!(x.t===w.t&&x.s===w.s));store.set('watch',watch);renderWatch()}return}
@@ -1039,7 +1064,7 @@ addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|SELECT|TEXTAREA/.test(doc
 
 /* ---------- boot ---------- */
 buildTicker();renderRanges();renderWatch();renderSources();clocks();setInterval(clocks,20000);route();renderQuote();
-loadTickerQuotes();setInterval(loadTickerQuotes,300000);{const c=store.get('hl',null);if(c&&Array.isArray(c.items)&&c.items.length)showHeadlines(c.items,'saved '+ago(c.at))}setTimeout(loadHeadlines,keys.finnhub?1500:7000);if(!yData)loadRates(true);setInterval(renderTicker,5000);
+loadTickerQuotes();setInterval(loadTickerQuotes,300000);{const c=store.get('hl',null);if(c&&Array.isArray(c.items)&&c.items.length)showHeadlines(c.items,'saved '+ago(c.at))}setTimeout(loadHeadlines,500);if(!yData)loadRates(true);setInterval(renderTicker,5000);
 loadCG().then(()=>{loadChart();if(sel.t==='crypto')loadOvNews()});
 loadFX().then(()=>{if(sel.t==='fx')loadChart()});
 loadStocks();loadProfile();
