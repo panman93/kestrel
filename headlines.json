@@ -1,0 +1,355 @@
+{
+"updated": 1797684028516,
+"feeds": {
+"https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114": "ok, 30 items",
+"https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258": "ok, 30 items",
+"https://feeds.content.dowjones.io/public/rss/mw_topstories": "ok, 10 items",
+"https://feeds.content.dowjones.io/public/rss/mw_marketpulse": "ok, 30 items",
+"https://www.federalreserve.gov/feeds/press_all.xml": "ok, 20 items",
+"https://www.investing.com/rss/news_25.rss": "ok, 10 items"
+},
+"items": [
+{
+"title": "Luigi Mangione sentenced to 35 years in prison for killing health insurance CEO",
+"url": "https://www.investing.com/news/stock-market-news/mangione-due-for-sentencing-in-health-insurance-ceo-killing-case-5094741",
+"src": "Investing.com",
+"t": 1797683422000
+},
+{
+"title": "Democrats will soon take control of Congress. Here are 3 stocks that could benefit.",
+"url": "https://www.marketwatch.com/story/democrats-will-soon-take-control-of-congress-here-are-3-stocks-that-could-benefit-f4363692?mod=mw_rss_topstories",
+"src": "MarketWatch",
+"t": 1797683400000
+},
+{
+"title": "Senate will probe how Trump took U.S. to war in Iran, senior lawmaker says",
+"url": "https://www.cnbc.com/2026/12/19/trump-senate-iran-war-investigation.html",
+"src": "CNBC",
+"t": 1797682821000
+},
+{
+"title": "'Avengers: Doomsday' puts CEO Josh D'Amaro's 'One Disney' strategy in focus",
+"url": "https://www.cnbc.com/2026/12/19/avengers-doomsday-disney-plus-josh-damaro.html",
+"src": "CNBC",
+"t": 1797681601000
+},
+{
+"title": "French cities ramp up defences on concern new unrest could disrupt Christmas shopping",
+"url": "https://www.investing.com/news/stock-market-news/french-cities-ramp-updefences-on-concern-new-unrest-could-disrupt-christmas-shopping-5096454",
+"src": "Investing.com",
+"t": 1797680543000
+},
+{
+"title": "Bouygues, Iliad’s Free, Orange sign deal to buy SFR for €20.35 bln",
+"url": "https://www.investing.com/news/stock-market-news/bouygues-iliads-free-orange-sign-deal-to-buy-sfr-for-2035-bln-5096453",
+"src": "Investing.com",
+"t": 1797680373000
+},
+{
+"title": "Hansa Biopharma wins EMA validation for Full EU approval of Idefirix",
+"url": "https://www.investing.com/news/stock-market-news/hansa-biopharma-wins-ema-validation-for-full-eu-approval-of-idefirix-93CH-5096448",
+"src": "Investing.com",
+"t": 1797679255000
+},
+{
+"title": "Balloons with cigarettes hit Ryanair plane at Kaunas airport",
+"url": "https://www.investing.com/news/stock-market-news/balloons-with-cigarettes-hit-ryanair-plane-at-kaunas-airport-5096443",
+"src": "Investing.com",
+"t": 1797678488000
+},
+{
+"title": "Trump presses South Korea on trade gap, troop costs at summit",
+"url": "https://www.cnbc.com/2026/12/19/trump-presses-south-korea-on-trade-gap-troop-costs-at-summit.html",
+"src": "CNBC",
+"t": 1797677435000
+},
+{
+"title": "How a bootleg console-only version of GTA VI got running on PCs, thanks in part to AI",
+"url": "https://www.cnbc.com/2026/12/19/gta-6-ai-pc-builds.html",
+"src": "CNBC",
+"t": 1797673612000
+},
+{
+"title": "Once shunned, Chinese brands become prized tenants at Shanghai’s luxury malls",
+"url": "https://www.investing.com/news/stock-market-news/once-shunned-chinese-brands-become-prized-tenants-at-shanghais-luxury-malls-5096015",
+"src": "Investing.com",
+"t": 1797668678000
+},
+{
+"title": "What is the revenue and earnings potential for Tesla from FSD EU adoption",
+"url": "https://www.investing.com/news/stock-market-news/what-is-the-revenue-and-earnings-potential-for-tesla-from-fsd-eu-adoption-5096313",
+"src": "Investing.com",
+"t": 1797666558000
+},
+{
+"title": "Anthropic expands Claude safeguards on AI research",
+"url": "https://www.cnbc.com/2026/12/19/anthropic-expands-claude-safeguards-on-ai-research.html",
+"src": "CNBC",
+"t": 1797665529000
+},
+{
+"title": "Taiwan’s record AI fundraising boom faces growing risks in 2027",
+"url": "https://www.investing.com/news/stock-market-news/taiwans-record-ai-fundraising-boom-faces-growing-risks-in-2027-5096286",
+"src": "Investing.com",
+"t": 1797664256000
+},
+{
+"title": "Countries are racing to build small nuclear reactors. They disagree on who should pay",
+"url": "https://www.cnbc.com/2026/12/19/small-modular-reactor-nuclear-funding-smr-rolls-royce-sge.html",
+"src": "CNBC",
+"t": 1797660001000
+},
+{
+"title": "U.S. soldier convicted of wire fraud in Polymarket bets case over Maduro raid",
+"url": "https://www.cnbc.com/2026/12/18/polymarket-maduro-raid-gannon-van-dyke-wire-fraud-verdict.html",
+"src": "CNBC",
+"t": 1797654526000
+},
+{
+"title": "Rising Cybersecurity spending: How much does Indian IT benefit?",
+"url": "https://www.investing.com/news/stock-market-news/rising-cybersecurity-spending-how-much-does-indian-it-benefit-5096091",
+"src": "Investing.com",
+"t": 1797647099000
+},
+{
+"title": "I retired at 45 with $5 million and no debt. Why can I only justify splurging on business-class travel?",
+"url": "https://www.marketwatch.com/story/i-cannot-get-my-head-around-spending-i-retired-at-45-with-5-million-and-no-kids-yet-i-only-splurge-on-business-class-flights-06fc8d3b?mod=mw_rss_topstories",
+"src": "MarketWatch",
+"t": 1797639300000
+},
+{
+"title": "Trump says he wants Fed's Cook out, as Hassett prepares report",
+"url": "https://www.cnbc.com/2026/12/18/trump-says-he-wants-feds-lisa-cook-out-as-hassett-prepares-report.html",
+"src": "CNBC",
+"t": 1797639018000
+},
+{
+"title": "‘My wife thinks I’d be foolish to give him money’: My brother needs $2,000 to buy his kids Christmas gifts. Do I say yes?",
+"url": "https://www.marketwatch.com/story/i-can-afford-it-my-brother-asked-me-for-2-000-to-buy-his-children-christmas-gifts-do-i-say-yes-1b8d78e5?mod=mw_rss_topstories",
+"src": "MarketWatch",
+"t": 1797637500000
+},
+{
+"title": "Luigi Mangione sentenced to more than 35 years in prison for killing health insurance CEO",
+"url": "https://www.cnbc.com/2026/12/18/mangione-due-for-sentencing-in-health-insurance-ceo-killing-case.html",
+"src": "CNBC",
+"t": 1797637352000
+},
+{
+"title": "‘This keeps me awake at night’: Could rogue AI agents empty my bank account and life savings?",
+"url": "https://www.marketwatch.com/story/this-keeps-me-awake-at-night-could-rogue-ai-agents-empty-my-bank-account-and-life-savings-814bf053?mod=mw_rss_topstories",
+"src": "MarketWatch",
+"t": 1797636720000
+},
+{
+"title": "Jim Cramer’s guide to investing: two lessons every investor should learn",
+"url": "https://www.cnbc.com/2026/12/18/jim-cramers-guide-to-investing-two-lessons-every-investor-should-learn.html",
+"src": "CNBC",
+"t": 1797635646000
+},
+{
+"title": "Anthropic is now in rarefied air as stock surge pushes valuation above $2 trillion",
+"url": "https://www.marketwatch.com/story/anthropic-is-now-in-rarefied-air-as-stock-surge-pushes-valuation-above-2-trillion-1bdc0dda?mod=mw_rss_topstories",
+"src": "MarketWatch",
+"t": 1797635520000
+},
+{
+"title": "Prediction market odds of Lutnick leaving Commerce fall after Senate hearing",
+"url": "https://www.cnbc.com/2026/12/18/howard-lutnick-kalshi-odds-senate-hearing.html",
+"src": "CNBC",
+"t": 1797633783000
+},
+{
+"title": "Anthropic soars 12% to close above $2 trillion market cap for the first time",
+"url": "https://www.cnbc.com/2026/12/18/anthropic-stock-ipo-market-cap.html",
+"src": "CNBC",
+"t": 1797632020000
+},
+{
+"title": "Why cybersecurity stocks are a ‘contra-AI trade’ built to win in almost any scenario, according to BofA",
+"url": "https://www.marketwatch.com/story/why-cybersecurity-stocks-are-a-contra-ai-trade-built-to-win-in-almost-any-scenario-according-to-bofa-3e4ebaee?mod=mw_rss_topstories",
+"src": "MarketWatch",
+"t": 1797631260000
+},
+{
+"title": "Lawsuit seeks to undo Trump name change of Lake Ontario to 'Lake America'",
+"url": "https://www.cnbc.com/2026/12/18/trump-lawsuit-lake-ontario-america-canada.html",
+"src": "CNBC",
+"t": 1797630447000
+},
+{
+"title": "How Nvidia’s stock faded from the market’s hottest AI trade to one of its biggest laggards",
+"url": "https://www.marketwatch.com/story/how-nvidias-stock-faded-from-the-markets-hottest-ai-trade-to-one-of-its-biggest-laggards-120e2d34?mod=mw_rss_topstories",
+"src": "MarketWatch",
+"t": 1797630420000
+},
+{
+"title": "Commerce blacklists Megaspeed Indonesia, dozens more entities after Lutnick Senate hearing",
+"url": "https://www.cnbc.com/2026/12/18/commerce-megaspeed-indonesia-lutnick-nvidia.html",
+"src": "CNBC",
+"t": 1797629885000
+},
+{
+"title": "Marijuana stocks slide after judge recommends against rescheduling for recreational weed",
+"url": "https://www.marketwatch.com/story/marijuana-stocks-plunge-after-judge-recommends-against-rescheduling-for-recreational-weed-4737e6f1?mod=mw_rss_topstories",
+"src": "MarketWatch",
+"t": 1797629820000
+},
+{
+"title": "Micron offers year-end reassurance on AI buildout. But skepticism remains",
+"url": "https://www.cnbc.com/2026/12/18/micron-closes-2026-on-reassuring-note-for-ai-buildout-skeptics-remain.html",
+"src": "CNBC",
+"t": 1797629254000
+},
+{
+"title": "Chocolate, beer and auto parts once fueled this corner of the Rust Belt. Now comes Micron’s $100 billion AI chip bet",
+"url": "https://www.cnbc.com/2026/12/18/microns-100-billion-ai-chip-bet-comes-for-new-yorks-rust-belt.html",
+"src": "CNBC",
+"t": 1797629166000
+},
+{
+"title": "Stocks’ big rebound fuels cautious hopes for Santa Claus rally in the week ahead",
+"url": "https://www.cnbc.com/2026/12/18/stock-market-week-ahead-santa-claus-rally-christmas-2026.html",
+"src": "CNBC",
+"t": 1797627883000
+},
+{
+"title": "Perella Weinberg’s stock plunge exposes Wall Street’s increasing run-on-the-rainmaker risk",
+"url": "https://www.marketwatch.com/story/perella-weinbergs-stock-plunge-exposes-wall-streets-increasing-run-on-the-rainmaker-risk-60603b74?mod=mw_rss_topstories",
+"src": "MarketWatch",
+"t": 1797626820000
+},
+{
+"title": "Microsoft accelerates post-quantum cryptography readiness to 2027 after NSA warning",
+"url": "https://www.cnbc.com/2026/12/18/microsoft-post-quantum-cryptography.html",
+"src": "CNBC",
+"t": 1797623938000
+},
+{
+"title": "U.S. making 'significant oversight changes' after aviation telecom outage",
+"url": "https://www.cnbc.com/2026/12/18/us-making-significant-oversight-changes-after-aviation-telecom-outage.html",
+"src": "CNBC",
+"t": 1797623886000
+},
+{
+"title": "New York Fed President Williams says AI-driven inflation likely will require higher interest rates",
+"url": "https://www.cnbc.com/2026/12/18/fed-williams-ai-inflation-interest-rates.html",
+"src": "CNBC",
+"t": 1797623660000
+},
+{
+"title": "Another hot IPO is fast-tracked into the Nasdaq 100 — plus, Micron moves up the AI food chain",
+"url": "https://www.cnbc.com/investingclub/2026/12/18/another-hot-ipo-fast-tracked-into-the-ndx-micron-moves-up-ai-food-chain.html",
+"src": "CNBC",
+"t": 1797622291000
+},
+{
+"title": "Amazon signs deal with rival Zipline to boost drone deliveries",
+"url": "https://www.cnbc.com/2026/12/18/amazon-signs-deal-with-rival-zipline-to-boost-drone-deliveries.html",
+"src": "CNBC",
+"t": 1797621948000
+},
+{
+"title": "Google launches Gemini Helium AI model that can cut coding costs",
+"url": "https://www.cnbc.com/2026/12/18/google-gemini-helium-ai-model.html",
+"src": "CNBC",
+"t": 1797621657000
+},
+{
+"title": "Warren Buffett’s will is full of information — but is it too much information?",
+"url": "https://www.marketwatch.com/story/warren-buffetts-will-radical-transparency-or-tmi-453164b0?mod=mw_rss_topstories",
+"src": "MarketWatch",
+"t": 1797619020000
+},
+{
+"title": "Five market surprises JPMorgan Asset Management says could happen in 2027",
+"url": "https://www.cnbc.com/2026/12/18/-jpmorgan-asset-management-2027-market-surprises.html",
+"src": "CNBC",
+"t": 1797618354000
+},
+{
+"title": "Stocks making the biggest moves Friday: Fortinet, Carnival, Darden Restaurants, Nike, Micron & more",
+"url": "https://www.cnbc.com/2026/12/18/stocks-moving-the-most-today-live-updates.html",
+"src": "CNBC",
+"t": 1797617270000
+},
+{
+"title": "Critics panned ‘Avengers: Doomsday.’ The real test comes after opening weekend",
+"url": "https://www.cnbc.com/2026/12/18/avengers-doomsday-reviews-opening-weekend-box-office.html",
+"src": "CNBC",
+"t": 1797616223000
+},
+{
+"title": "The Fed is rethinking how it signals interest rates. What could replace the ‘dot plot’?",
+"url": "https://www.cnbc.com/2026/12/18/fed-dot-plot-interest-rate-projections-2027.html",
+"src": "CNBC",
+"t": 1797613862000
+},
+{
+"title": "Airlines bet on the rich like never before to fuel profits for years to come",
+"url": "https://www.cnbc.com/2026/12/18/airlines-premium-seats-coach-cabins.html",
+"src": "CNBC",
+"t": 1797607281000
+},
+{
+"title": "An eerie similarity to 1929 emerges as markets head toward record-breaking options expiry",
+"url": "https://www.cnbc.com/2026/12/18/an-eerie-similarity-to-1929-emerges-as-markets-head-toward-record-breaking-options-expiry.html",
+"src": "CNBC",
+"t": 1797606923000
+},
+{
+"title": "Earn 4% with this CD and take your money out whenever you want",
+"url": "https://www.cnbc.com/select/marcus-no-penalty-cd/",
+"src": "CNBC",
+"t": 1797597901000
+},
+{
+"title": "Japan raises rates to fresh 31-year high as core inflation surges to highest in a year",
+"url": "https://www.cnbc.com/2026/12/18/japan-november-inflation-boj-rates.html",
+"src": "CNBC",
+"t": 1797566283000
+},
+{
+"title": "Federal Reserve Board invites comment on proposal to update more than 20 fixed-dollar thresholds across its banking regulations to reflect changes in the economy",
+"url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261217a.htm",
+"src": "Federal Reserve",
+"t": 1797539400000
+},
+{
+"title": "Federal Reserve Board issues enforcement action with former employee of Heritage State Bank",
+"url": "https://www.federalreserve.gov/newsevents/pressreleases/enforcement20261217a.htm",
+"src": "Federal Reserve",
+"t": 1797523200000
+},
+{
+"title": "Federal Reserve Board announces termination of enforcement action with Peoples-Marion Bancorp, Inc. and The Peoples Bank",
+"url": "https://www.federalreserve.gov/newsevents/pressreleases/enforcement20261217b.htm",
+"src": "Federal Reserve",
+"t": 1797523200000
+},
+{
+"title": "European Central Bank follows Fed with rate hike after surprise UK hold",
+"url": "https://www.cnbc.com/2026/12/17/boe-ecb-fed-interest-rates.html",
+"src": "CNBC",
+"t": 1797520191000
+},
+{
+"title": "Modi’s mega trade deals could turn India into a $2 trillion export powerhouse",
+"url": "https://www.cnbc.com/2026/12/17/us-india-eu-trade-deal-modi.html",
+"src": "CNBC",
+"t": 1797497783000
+},
+{
+"title": "Singapore non-oil exports growth plunges in November, missing expectations by a wide margin",
+"url": "https://www.cnbc.com/2026/12/17/singapore-nodx-exports-trade.html",
+"src": "CNBC",
+"t": 1797479532000
+},
+{
+"title": "Europe’s major central banks poised to follow the Fed with year-end rate hikes",
+"url": "https://www.cnbc.com/2026/12/16/bank-of-england-ecb-interest-rate-decisions-december-2026.html",
+"src": "CNBC",
+"t": 1797465661000
+}
+]
+}
