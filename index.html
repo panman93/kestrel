@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kestrel market desk</title>
-<meta name="claude:search" content="A market terminal web app built on free data sources, laid out as dense black panels with amber labels, a command line at the top, a numbered function row and scrolling price and headline tickers. Watchlists, quotes, price charts, a market monitor, a portfolio tracker, a stock and crypto screener, FX cross rates, the Treasury yield curve, economic and earnings calendars, macro indicators and news. Driven by typing tickers and commands or pressing number keys. Similar to a professional financial data terminal.">
+<meta name="claude:search" content="A market terminal web app built on free data sources, laid out as dense black panels with amber labels, a command line at the top, a numbered function row and scrolling price and headline tickers. Watchlists, quotes, price charts, a market monitor, a portfolio tracker, a stock and crypto screener, FX cross rates, the Treasury yield curve, credit spreads by bond rating, economic and earnings calendars, macro indicators and news. Driven by typing tickers and commands or pressing number keys. Similar to a professional financial data terminal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
@@ -169,6 +169,9 @@ svg.ch{width:100%;height:clamp(260px,46vh,520px);display:block;touch-action:pan-
 .note{font-size:13px;line-height:1.5;color:var(--mute);margin:8px 0 0;max-width:110ch}
 .msg{color:var(--mute);padding:10px 0}td.msg{padding:14px var(--px);cursor:default}
 .msg b{color:var(--warn)}
+#cgr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin-top:10px}
+#cgr h3{font-size:14px;font-weight:600;margin:0}#cgr p{display:flex;flex-wrap:wrap;gap:0 14px;margin:0 0 5px;font-size:13px}#cgr p i{display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:4px}
+#cgr iframe{display:block;border:0;background:#e9eae5}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--gap)}
 .stats:empty{display:none}.stats:empty+*{margin-top:0}
 .stat{background:var(--panel);border:1px solid var(--rule);padding:6px var(--px) 8px}
@@ -242,6 +245,7 @@ svg.ch{height:270px}
 <symbol id="i-crypto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 8h4a2 2 0 0 1 0 4h-4zM9.500 12h4.500a2 2 0 0 1 0 4H9.500zM11.500 6.500V8M11.500 16v1.500"/></symbol>
 <symbol id="i-fx" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></symbol>
 <symbol id="i-rates" viewBox="0 0 24 24"><path d="M4 4v16h16M7 16c2-6 6-8 12-8.500"/></symbol>
+<symbol id="i-credit" viewBox="0 0 24 24"><path d="M4 18c6 0 10-1 16-3M4 15c6 0 10-3 16-10M20 8v4M18.500 10.500 20 12l1.500-1.500"/></symbol>
 <symbol id="i-macro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.5 6-3.500 9c-3-3-3.500-6-3.500-9S9 6 12 3Z"/></symbol>
 <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10.500h16M8 3v4M16 3v4"/></symbol>
 <symbol id="i-news" viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2h-1M7.500 9h6M7.500 12.500h6M7.500 16h3"/></symbol>
@@ -262,7 +266,7 @@ svg.ch{height:270px}
   </div>
 <aside id="side">
   <nav id="nav" aria-label="Views">
-    <p>Markets</p><a href="#overview" title="Overview"><i aria-hidden="true">1</i><svg class="i" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span></a><a href="#screener" title="Screener"><i aria-hidden="true">2</i><svg class="i" aria-hidden="true"><use href="#i-screener"/></svg><span>Screener</span></a><a href="#technicals" title="Technicals"><i aria-hidden="true">3</i><svg class="i" aria-hidden="true"><use href="#i-technicals"/></svg><span>Technicals</span></a><a href="#crypto" title="Crypto"><i aria-hidden="true">4</i><svg class="i" aria-hidden="true"><use href="#i-crypto"/></svg><span>Crypto</span></a><a href="#fx" title="FX"><i aria-hidden="true">5</i><svg class="i" aria-hidden="true"><use href="#i-fx"/></svg><span>FX</span></a><a href="#rates" title="Rates"><i aria-hidden="true">6</i><svg class="i" aria-hidden="true"><use href="#i-rates"/></svg><span>Rates</span></a><a href="#macro" title="Macro"><i aria-hidden="true">7</i><svg class="i" aria-hidden="true"><use href="#i-macro"/></svg><span>Macro</span></a>
+    <p>Markets</p><a href="#overview" title="Overview"><i aria-hidden="true">1</i><svg class="i" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span></a><a href="#screener" title="Screener"><i aria-hidden="true">2</i><svg class="i" aria-hidden="true"><use href="#i-screener"/></svg><span>Screener</span></a><a href="#technicals" title="Technicals"><i aria-hidden="true">3</i><svg class="i" aria-hidden="true"><use href="#i-technicals"/></svg><span>Technicals</span></a><a href="#crypto" title="Crypto"><i aria-hidden="true">4</i><svg class="i" aria-hidden="true"><use href="#i-crypto"/></svg><span>Crypto</span></a><a href="#fx" title="FX"><i aria-hidden="true">5</i><svg class="i" aria-hidden="true"><use href="#i-fx"/></svg><span>FX</span></a><a href="#rates" title="Rates"><i aria-hidden="true">6</i><svg class="i" aria-hidden="true"><use href="#i-rates"/></svg><span>Rates</span></a><a href="#credit" title="Credit spreads"><svg class="i" aria-hidden="true"><use href="#i-credit"/></svg><span>Credit</span></a><a href="#macro" title="Macro"><i aria-hidden="true">7</i><svg class="i" aria-hidden="true"><use href="#i-macro"/></svg><span>Macro</span></a>
     <p>Your desk</p><a href="#portfolio" title="Portfolio"><i aria-hidden="true">8</i><svg class="i" aria-hidden="true"><use href="#i-portfolio"/></svg><span>Portfolio</span></a><a href="#calendar" title="Calendar"><i aria-hidden="true">9</i><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><span>Calendar</span></a><a href="#news" title="News"><i aria-hidden="true">0</i><svg class="i" aria-hidden="true"><use href="#i-news"/></svg><span>News</span></a>
     <p class="end">Setup</p><a href="#sources" title="Sources and keys"><svg class="i" aria-hidden="true"><use href="#i-sources"/></svg><span>Keys</span></a><a href="#help" title="Help"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
   </nav>
@@ -351,6 +355,20 @@ svg.ch{height:270px}
   <div class="p">
     <h2>Live Treasury ETF prices <small>Finnhub live trades; prices up means yields down</small></h2>
     <div class="scroll"><table id="yetf"></table></div>
+  </div>
+</section>
+
+<section class="view" id="v-credit">
+  <div class="p">
+    <h2>Credit spreads by rating <small>extra yield over Treasuries, percentage points, daily</small></h2>
+    <div class="seg" id="crng"></div>
+    <div id="cgr"></div>
+    <p class="note">Charts come straight from FRED at the St. Louis Fed, using ICE BofA option-adjusted spreads. Hover over or tap a chart for daily values, or open the series: <span id="clinks"></span>. A new value usually appears the next business morning, and FRED carries three years of history. A rising line means investors want more pay for the risk of default. BBB and above is investment grade; BB and below is high yield, also called junk.</p>
+  </div>
+  <div class="p">
+    <h2>Live credit ETFs <small>Finnhub live trades</small></h2>
+    <div class="scroll"><table id="cetf"></table></div>
+    <p class="note">The last column is the fund's move today minus the move of a Treasury ETF of roughly similar maturity. Below zero suggests that spreads are widening; above zero, tightening. It is a rough guide, not a spread. No listed fund holds AAA bonds alone, so AAA, AA and A share one.</p>
   </div>
 </section>
 
@@ -468,7 +486,7 @@ svg.ch{height:270px}
       <tr><td class="mono">AAPL 1Y</td><td>Open a chart at a range: 1D, 1W, 1M, 6M, 1Y or 5Y. A range alone changes the current chart</td></tr>
       <tr><td class="mono">EUR/USD or EURUSD</td><td>Open a currency pair</td></tr>
       <tr><td class="mono">ADD TSLA</td><td>Add to the watchlist (also DEL TSLA)</td></tr>
-      <tr><td class="mono">PORT, SCREEN, TECH, CRYPTO, FX, RATES, MACRO, CAL, NEWS, KEYS</td><td>Switch view</td></tr>
+      <tr><td class="mono">PORT, SCREEN, TECH, CRYPTO, FX, RATES, CREDIT, MACRO, CAL, NEWS, KEYS</td><td>Switch view</td></tr>
       <tr><td class="mono">NEWS NVDA</td><td>Company news (Finnhub key) or keyword search</td></tr>
     </tbody></table>
     <p class="note">Just start typing, or press <kbd>/</kbd>, to use the command line. Keys <kbd>1</kbd> to <kbd>9</kbd> and <kbd>0</kbd> open the views in the row at the top. On the overview, the up and down arrows step through your watchlist. Suggestions appear as you type; use the arrow keys and Enter to pick one. With a Finnhub key, US stock prices on your watchlist and portfolio stream live, trade by trade. Crypto refreshes every minute and currencies once a day.</p>
@@ -502,6 +520,7 @@ const SRC={
  worldbank:{n:'World Bank',u:'https://data.worldbank.org',use:'GDP growth, inflation, unemployment, debt by country',key:'None'},
  treasury:{n:'US Treasury Fiscal Data',u:'https://fiscaldata.treasury.gov',use:'Federal debt, average interest rates, auction yields (yield curve fallback)',key:'None'},
  tsyxml:{n:'US Treasury daily yield curve',u:'https://home.treasury.gov/resource-center/data-chart-center/interest-rates',use:'Daily par yield curve',key:'None'},
+ fred:{n:'FRED, St. Louis Fed',u:'https://fred.stlouisfed.org/categories/32297',use:'Credit spread charts by rating (ICE BofA indices), shown as FRED\'s own embedded charts',key:'None'},
  ffcal:{n:'Forex Factory calendar feed',u:'https://www.forexfactory.com/calendar',use:'Economic calendar for the week (unofficial public feed)',key:'None'},
  kfeed:{n:'Kestrel news feed',u:'https://github.com/panman93/kestrel/blob/data/headlines.json',use:'Headlines from CNBC, MarketWatch, Investing.com and the Federal Reserve, collected every 20 minutes',key:'None'},
  gdelt:{n:'GDELT',u:'https://www.gdeltproject.org',use:'Keyword news search when no Finnhub key',key:'None'},
@@ -526,6 +545,7 @@ function renderSources(){
   tb.innerHTML=Object.entries(SRC).map(([k,s])=>{
     const st=status[k];let cls='',txt='Not used yet';
     if(k==='sec'){cls='ok';txt='Link only'}
+    else if(k==='fred'){cls='ok';txt='Embedded charts'}
     else if((k==='finnhub'||k==='finnhubws')&&!keys.finnhub){cls='key';txt='Needs key'}
     else if(st){cls=st.st;txt=st.st==='ok'?'Working, '+st.at.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):st.msg}
     return `<tr style="cursor:default"><td><a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a></td><td>${esc(s.use)}</td><td>${esc(s.key)}</td><td><span class="dot ${cls}"></span>${esc(txt)}</td></tr>`}).join('')}
@@ -735,7 +755,7 @@ function paintChart(){
   const vs=p.map(x=>x[1]);$('#chst').innerHTML=p.length>1?`High <b>${px(Math.max(...vs))}</b>Low <b>${px(Math.min(...vs))}</b>`:'';
   const ch=p.length>1?(p[p.length-1][1]/p[0][1]-1)*100:null;const el=$('#rchg');if(el)el.innerHTML=ch==null?'':range==='1D'&&chartData.w.t!=='fx'?'':`${pct(ch)} <span class="meta">${{'1D':'10 days','1W':'past week','1M':'past month','6M':'past 6 months','1Y':'past year','5Y':'past 5 years'}[range]}</span>`;
 }
-const cro=new ResizeObserver(()=>{paintChart();paintMacro();if(typeof paintRates==='function')paintRates();if(typeof paintTech==='function'&&document.querySelector('#v-technicals.on'))paintTech()});cro.observe($('#chart'));cro.observe($('#mchart'));cro.observe($('#tchart'));
+const cro=new ResizeObserver(()=>{paintChart();paintMacro();if(typeof paintRates==='function')paintRates();if(typeof paintTech==='function'&&document.querySelector('#v-technicals.on'))paintTech();if(typeof paintCredit==='function')paintCredit()});cro.observe($('#chart'));cro.observe($('#mchart'));cro.observe($('#tchart'));cro.observe($('#cgr'));
 
 /* ---------- quote & detail ---------- */
 let detailTok=0;
@@ -1015,10 +1035,10 @@ async function loadRates(quiet){
   try{yData=await curveXML()}catch(e){try{yData=await curveAuctions()}catch(e2){if(!yData)$('#ychart').innerHTML='<text x="12" y="28">Treasury yield data unavailable. See Sources and keys.</text>';return}}
   yChecked=Date.now();renderRates();
 }
-async function loadRateEtfs(){
+async function loadRateEtfs(){await loadEtfs(RETF.map(r=>r[0]));if(keys.finnhub)renderRates()}
+async function loadEtfs(syms){
   if(!keys.finnhub)return;
-  for(const [s] of RETF){try{const q=await getJSON('finnhub',`https://finnhub.io/api/v1/quote?symbol=${s}&token=${encodeURIComponent(keys.finnhub)}`);if(q&&q.c){const o=stockQ[s]||{};stockQ[s]={...o,c:o.lt&&o.lt>q.t*1000?o.c:q.c,pc:q.pc,h:q.h,l:q.l,o:q.o,t:q.t};const n=stockQ[s];n.d=n.c-n.pc;n.dp=(n.c/n.pc-1)*100}}catch(e){}}
-  renderRates();
+  for(const s of syms){try{const q=await getJSON('finnhub',`https://finnhub.io/api/v1/quote?symbol=${s}&token=${encodeURIComponent(keys.finnhub)}`);if(q&&q.c){const o=stockQ[s]||{};stockQ[s]={...o,c:o.lt&&o.lt>q.t*1000?o.c:q.c,pc:q.pc,h:q.h,l:q.l,o:q.o,t:q.t};const n=stockQ[s];n.d=n.c-n.pc;n.dp=(n.c/n.pc-1)*100}}catch(e){}}
 }
 function ratesOn(){return location.hash==='#rates'}
 function startRates(){if(yTimer)return;yTimer=setInterval(()=>{if(!ratesOn())return;loadRateEtfs();if(Date.now()-yChecked>15*60000)loadRates(true)},60000);loadRateEtfs();wsSync()}
@@ -1046,6 +1066,33 @@ function renderRates(){
 }
 function paintRates(){if(!yData)return;const E=estCurve(),cur=[...(E?[E]:[]),...yData.curves],cols=E?['var(--s1)','var(--s2)','var(--s3)','var(--mute)']:['var(--s1)','var(--s3)','var(--mute)'];
   drawChart($('#ychart'),$('#ytip'),cur.map((c,k)=>({name:c.est?'Live':c.name,color:cols[k],pts:c.y.map((v,i)=>[i,v]).filter(p=>p[1]!=null)})),(t)=>YT[Math.round(t)]?YT[Math.round(t)][0]:'',v=>nf(v,2)+'%',YT.map((t,i)=>i).filter(i=>[0,2,5,6,8,10,11,12].includes(i)))}
+
+/* ---------- credit spreads (FRED embeds; the ICE data may not be copied, so FRED serves the charts itself) ---------- */
+const CR=[['AAA','BAMLC0A1CAAA'],['AA','BAMLC0A2CAA'],['A','BAMLC0A3CA'],['BBB','BAMLC0A4CBBB'],['BB','BAMLH0A1HYBB'],['B','BAMLH0A2HYB'],['CCC and lower','BAMLH0A3HYC'],['All investment grade','BAMLC0A0CM'],['All high yield','BAMLH0A0HYM2'],['Emerging market companies','BAMLEMCBPIOAS']];
+const CGRP=[['Investment grade',[0,1,2,3]],['High yield (junk)',[4,5,6]],['Whole markets',[7,8,9]]];
+const CRNG=[['3M',92],['6M',183],['1Y',366],['3Y',0]],CCOL=['3b8ff0','e06a1b','0d9a80','a463f2'];
+const CETF=[['QLTA','AAA to A','IEF'],['LQDB','BBB','IEF'],['XBB','BB','IEI'],['XB','B','IEI'],['XCCC','CCC','IEI'],['LQD','All investment grade','IEF'],['HYG','All high yield','IEI']];
+const CSYM=[...CETF.map(x=>x[0]),'IEF','IEI'];
+let cRng=store.get('crng','1Y'),cKey='',cTimer=null;if(!CRNG.some(x=>x[0]===cRng))cRng='1Y';
+const creditOn=()=>location.hash==='#credit';
+function paintCredit(){
+  const box=$('#cgr'),W=box.clientWidth;if(!W||!creditOn())return;
+  const phone=W<700,n=phone?1:W>=1270?3:2,w=Math.floor((W-12*(n-1))/n),h=phone?270:360,key=n+'|'+Math.round(w/30)+'|'+cRng;
+  if(key===cKey)return;cKey=key;
+  const days=CRNG.find(x=>x[0]===cRng)[1],from=days?ymd(daysAgo(days)):'';
+  $('#crng').innerHTML=CRNG.map(x=>`<button class="btn ${x[0]===cRng?'on':''}" data-r="${x[0]}">${x[0]}</button>`).join('');
+  box.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;
+  box.innerHTML=CGRP.map(([t,ix],g)=>{const wide=n===2&&g===2,iw=wide?Math.floor(W):w;return `<div${wide?' style="grid-column:1/-1"':''}><h3>${t}</h3><p>${ix.map((i,k)=>`<span><i style="background:#${CCOL[k]}"></i>${CR[i][0]}</span>`).join('')}</p><iframe loading="lazy" title="${t} credit spreads, chart from FRED" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" width="${iw}" height="${h+(iw<440?52:36)}" src="https://fred.stlouisfed.org/graph/graph-landing.php?id=${ix.map(i=>CR[i][1]).join(',')}&width=${iw}&height=${h}${from?'&cosd='+ix.map(()=>from).join(','):''}&show_legend=no&bgcolor=%23e9eae5&line_color=${ix.map((_,k)=>'%23'+CCOL[k]).join(',')}&line_style=${ix.map(()=>'solid').join(',')}"></iframe></div>`}).join('')}
+$('#crng').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;cRng=b.dataset.r;store.set('crng',cRng);paintCredit()});
+$('#clinks').innerHTML=CR.map(c=>`<a href="https://fred.stlouisfed.org/series/${c[1]}" target="_blank" rel="noopener">${c[0]}</a>`).join(', ');
+function renderCredit(){
+  $('#cetf').innerHTML=keys.finnhub?`<thead><tr><th>Rating</th><th>ETF</th><th class="n">Last</th><th class="n">Today</th><th class="n">Vs Treasuries</th></tr></thead><tbody>`+CETF.map(([s,n,b])=>{const q=stockQ[s],t=stockQ[b],ok=q&&q.c&&q.dp!=null,d=ok&&t&&t.dp!=null?q.dp-t.dp:null;
+    return `<tr data-s="${s}" tabindex="0"><td><b>${n}</b></td><td>${s}</td><td class="n">${ok?px(q.c):'—'}</td><td class="n">${ok?pct(q.dp):'—'}</td><td class="n" title="Compared with ${b}">${pct(d)}</td></tr>`}).join('')+'</tbody>'
+    :'<tbody><tr><td class="msg"><b>Add a free Finnhub key</b> to see live credit ETF prices. <a href="#sources">Keys</a></td></tr></tbody>'}
+$('#cetf').addEventListener('click',e=>{const tr=e.target.closest('tr[data-s]');if(tr)select({t:'stock',s:tr.dataset.s})});
+$('#cetf').addEventListener('keydown',e=>{const tr=e.target.closest('tr[data-s]');if(e.key==='Enter'&&tr)select({t:'stock',s:tr.dataset.s})});
+async function loadCredit(){await loadEtfs(CSYM);renderCredit()}
+function startCredit(){renderCredit();requestAnimationFrame(paintCredit);wsSync();loadCredit();if(!cTimer)cTimer=setInterval(()=>{if(creditOn())loadCredit()},60000)}
 
 /* ---------- calendar ---------- */
 let eCty=store.get('ecty',['USD']),eImp=store.get('eimp',['High','Medium']),eData=null,emode=store.get('emode','mine'),earnData=null;
@@ -1136,7 +1183,7 @@ $('#ttab').addEventListener('click',e=>{const d=e.target.closest('[data-tdel]');
 
 /* ---------- live stock stream (Finnhub websocket) ---------- */
 let ws=null,wsSubs=new Set(),wsRetry=0,wsDirty=false,wsState='off',liveFlash={},lastTrade=0;
-function liveSyms(){return [...new Set([...watch,...pf,sel].filter(w=>w&&w.t==='stock').map(w=>w.s).concat(location.hash==='#technicals'?tList:[],TK_STOCKS,location.hash==='#rates'?RETF.map(r=>r[0]):[]))].slice(0,50)}
+function liveSyms(){return [...new Set([...watch,...pf,sel].filter(w=>w&&w.t==='stock').map(w=>w.s).concat(location.hash==='#technicals'?tList:[],TK_STOCKS,location.hash==='#rates'?RETF.map(r=>r[0]):location.hash==='#credit'?CSYM:[]))].slice(0,50)}
 function renderLive(){const el=$('#live');if(!el)return;
   if(!keys.finnhub){el.innerHTML='';return}
   const quiet=wsState==='on'&&Date.now()-lastTrade>120000;
@@ -1165,6 +1212,7 @@ setInterval(()=>{renderLive();if(!wsDirty)return;wsDirty=false;
   if(sel.t==='stock'&&liveFlash[sel.s]){const q=stockQ[sel.s];$('#qpx').textContent=px(q.c);$('#qch').innerHTML=q.dp!=null?pct(q.dp)+' <span class="meta">today</span>':''}
   if(location.hash==='#screener')renderScreener();
   if(ratesOn()&&RETF.some(r=>liveFlash[r[0]]))renderRates();
+  if(creditOn()&&CSYM.some(s=>liveFlash[s])&&!document.activeElement.closest('#cetf'))renderCredit();
   if(TK_STOCKS.some(s=>liveFlash[s]))renderTicker();
   if(location.hash==='#technicals'&&tList.some(s=>liveFlash[s]))renderTech();
   liveFlash={}},1000);
@@ -1235,9 +1283,9 @@ $('#keyf').addEventListener('submit',e=>{e.preventDefault();keys.finnhub=$('#k-f
 $('#kclr').addEventListener('click',()=>{store.set('finnhub','');store.set('twelve','');location.reload()});
 
 /* ---------- routing & command bar ---------- */
-const VNAME={overview:'Overview',portfolio:'Portfolio',screener:'Stock screener',technicals:'Technicals',crypto:'Crypto',fx:'Currencies',rates:'Rates',macro:'Macro',calendar:'Calendar',news:'News',sources:'Sources and keys',help:'Help'};
+const VNAME={overview:'Overview',portfolio:'Portfolio',screener:'Stock screener',technicals:'Technicals',crypto:'Crypto',fx:'Currencies',rates:'Rates',credit:'Credit spreads',macro:'Macro',calendar:'Calendar',news:'News',sources:'Sources and keys',help:'Help'};
 let curView='';
-const VIEWS=['overview','portfolio','screener','technicals','crypto','fx','rates','macro','calendar','news','sources','help'];const loaded={};
+const VIEWS=['overview','portfolio','screener','technicals','crypto','fx','rates','credit','macro','calendar','news','sources','help'];const loaded={};
 function route(){
   const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
   document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
@@ -1255,6 +1303,7 @@ function route(){
   if(v==='overview')requestAnimationFrame(paintChart);
   if(v==='macro')requestAnimationFrame(paintMacro);
   if(v==='rates'){requestAnimationFrame(paintRates);startRates();wsSync()}
+  if(v==='credit')startCredit();
   if(v==='portfolio')renderPortfolio();
   if(v==='screener')renderScreener();
   if(v==='technicals'){loadTech();requestAnimationFrame(paintTech)}
@@ -1262,7 +1311,7 @@ function route(){
 addEventListener('hashchange',route);
 $('#cmdf').addEventListener('submit',e=>{
   e.preventDefault();const raw=$('#cmd').value.trim();if(!raw)return;const up=raw.toUpperCase();$('#cmd').value='';closeSug();$('#cmd').blur();
-  const go={TECH:'technicals',TA:'technicals',MA:'technicals',TECHNICALS:'technicals',PORT:'portfolio',PF:'portfolio',PORTFOLIO:'portfolio',SCREEN:'screener',EQS:'screener',SCREENER:'screener',RATES:'rates',YC:'rates',CAL:'calendar',CALENDAR:'calendar',ECAL:'calendar',EARN:'calendar',CRYPTO:'crypto',FX:'fx',MACRO:'macro',ECO:'macro',NEWS:'news',KEYS:'sources',SRC:'sources',SOURCES:'sources',HELP:'help',HOME:'overview'};
+  const go={TECH:'technicals',TA:'technicals',MA:'technicals',TECHNICALS:'technicals',PORT:'portfolio',PF:'portfolio',PORTFOLIO:'portfolio',SCREEN:'screener',EQS:'screener',SCREENER:'screener',RATES:'rates',YC:'rates',CREDIT:'credit',SPREADS:'credit',SPREAD:'credit',OAS:'credit',JUNK:'credit',CAL:'calendar',CALENDAR:'calendar',ECAL:'calendar',EARN:'calendar',CRYPTO:'crypto',FX:'fx',MACRO:'macro',ECO:'macro',NEWS:'news',KEYS:'sources',SRC:'sources',SOURCES:'sources',HELP:'help',HOME:'overview'};
   if(go[up]){location.hash=go[up];return}
   let m=up.match(/^ADD\s+(.+)$/);if(m){addWatch(parse(m[1]));return}
   m=up.match(/^(DEL|REMOVE)\s+(.+)$/);if(m){const w=parse(m[2]);if(w){watch=watch.filter(x=>!(x.t===w.t&&x.s===w.s));store.set('watch',watch);renderWatch()}return}
