@@ -8,12 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='8' fill='%230b6469'/%3E%3Cpath d='M4.5 8.5c5 .2 8 2 9.7 5.2C16 10.6 19 8.7 23.5 8c-1.3 3.400-3.700 5.800-7 7.100l2.600 5.400-4.900-2.700-4.300 3 1.900-5.500C8.300 14.200 5.700 11.900 4.500 8.500Z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='50' fill='%230b6469'/%3E%3Cg transform='translate(12 8) scale(.86)' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='%23fff' d='M34 184C26 150 24 112 36 80C48 48 76 28 108 28C132 28 148 37 158 51C178 54 192 72 188 112C182 101 173 97 162 98C152 99 146 102 143 109C141 122 150 140 156 156C160 166 162 175 162 184Z'/%3E%3Cpath d='M24 166L62 122L88 148L122 78' stroke='%230b6469' stroke-width='32' fill='none'/%3E%3Cpath d='M24 166L62 122L88 148L122 78' stroke='%23ffb878' stroke-width='15' fill='none'/%3E%3Ccircle cx='123' cy='74' r='23' fill='%230b6469'/%3E%3Ccircle cx='123' cy='74' r='15' fill='%23ffb878'/%3E%3C/g%3E%3C/svg%3E">
 <script>try{const t=JSON.parse(localStorage.getItem("kestrel.theme"));if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#f3f4f3,#0c0f10);--panel:light-dark(#ffffff,#15191a);--sunk:light-dark(#f1f3f2,#1e2425);--rule:light-dark(#e3e6e5,#272e2f);--line:light-dark(#cdd3d2,#3a4344);
---ink:light-dark(#12181a,#eaefee);--mute:light-dark(#5a6668,#97a4a5);--teal:light-dark(#0b6469,#63c7cb);--onteal:light-dark(#ffffff,#07191a);--tealbg:light-dark(#e2f0ef,#17302f);
+--ink:light-dark(#12181a,#eaefee);--mute:light-dark(#5a6668,#97a4a5);--teal:light-dark(#0b6469,#63c7cb);--onteal:light-dark(#ffffff,#07191a);--mark:light-dark(#c8602a,#f0a262);--tealbg:light-dark(#e2f0ef,#17302f);
 --up:light-dark(#08734f,#4ccf9c);--down:light-dark(#b8281f,#ff8178);--warn:light-dark(#8a5a00,#eebd5c);--upbg:light-dark(#e2f3ec,#14302a);--downbg:light-dark(#fbe9e7,#3a1f1e);
 --s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263);
 --side:224px;--gut:24px;--tabs:0px;--hl:38px;--shadow:0 12px 32px light-dark(rgba(16,32,34,.16),rgba(0,0,0,.55))}
@@ -32,7 +32,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 /* sidebar */
 #side{position:fixed;inset:0 auto 0 0;width:var(--side);z-index:8;background:var(--panel);border-right:1px solid var(--rule);display:flex;flex-direction:column;overflow-y:auto;padding:0 12px 12px}
 .brand{display:flex;align-items:center;gap:10px;height:64px;flex:none;padding:0 8px;color:var(--ink);text-decoration:none;font-size:18px;font-weight:650;letter-spacing:-.02em}
-.brand svg{width:28px;height:28px;flex:none}
+.brand svg{width:36px;height:36px;flex:none}
 #nav{display:flex;flex-direction:column;gap:2px;flex:1}
 #nav p{margin:16px 10px 4px;font-size:12px;font-weight:500;color:var(--mute)}
 #nav p:first-child{margin-top:4px}
@@ -220,7 +220,7 @@ svg.ch{height:270px}
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<symbol id="k" viewBox="0 0 28 28"><rect width="28" height="28" rx="8" fill="var(--teal)"/><path d="M4.5 8.5c5 .2 8 2 9.7 5.200C16 10.600 19 8.700 23.500 8c-1.300 3.400-3.700 5.800-7 7.100l2.600 5.400-4.900-2.700-4.300 3 1.900-5.500C8.300 14.200 5.700 11.900 4.500 8.500Z" fill="var(--onteal)"/></symbol>
+<symbol id="k" viewBox="10 14 184 184"><path fill="var(--teal)" d="M34 184C26 150 24 112 36 80C48 48 76 28 108 28C132 28 148 37 158 51C178 54 192 72 188 112C182 101 173 97 162 98C152 99 146 102 143 109C141 122 150 140 156 156C160 166 162 175 162 184Z"/><path d="M22 164L62 122L86 146L124 74" stroke="var(--panel)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M22 164L62 122L86 146L124 74" stroke="var(--mark)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="124" cy="72" r="17" fill="var(--panel)"/><circle cx="124" cy="72" r="11" fill="var(--mark)"/></symbol>
 <symbol id="i-overview" viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 8-9M15 6h5v5"/></symbol>
 <symbol id="i-portfolio" viewBox="0 0 24 24"><path d="M12 3v9h9A9 9 0 1 1 12 3ZM16 3.500A9 9 0 0 1 20.500 8H16Z"/></symbol>
 <symbol id="i-screener" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
