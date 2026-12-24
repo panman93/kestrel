@@ -538,7 +538,7 @@ async function getJSON(src,url,low){
   if(src==='finnhub')await fhSlot(low);
   try{r=await fetch(url)}catch(e){setStatus(src,'err','Blocked or offline');throw new Error('blocked or offline')}
   if(r.status===429){setStatus(src,'err','Rate limited, retrying later');const er=new Error('rate limited, try again in a minute');er.code=429;throw er}
-  if(!r.ok){let msg='HTTP '+r.status;try{const b=await r.json();msg=b.message||b.error||b.msg||msg}catch(e){}setStatus(src,'err',String(msg).slice(0,140));const er=new Error(String(msg).replace(/\*\*/g,''));er.code=r.status;throw er}
+  if(!r.ok){let msg='HTTP '+r.status;try{const b=await r.json();const er=b.error,st=(er&&er.status)||b.status;msg=b.message||(typeof er==='string'&&er)||(er&&er.message)||(st&&st.error_message)||b.msg||msg}catch(e){}setStatus(src,'err',String(msg).slice(0,140));const er=new Error(String(msg).replace(/\*\*/g,''));er.code=r.status;throw er}
   const j=await r.json();setStatus(src,'ok','');return j}
 function renderSources(){
   const tb=$('#srct tbody');if(!tb)return;
@@ -575,7 +575,7 @@ async function loadCG(){
   try{
     const j=await getJSON('coingecko','https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&price_change_percentage=24h,7d,30d');
     cg=j;cgBy={};for(const c of j){const k=String(c.symbol).toUpperCase();if(!cgBy[k])cgBy[k]=c}
-    renderWatch();renderCrypto();if(sel.t==='crypto')renderQuote();
+    renderWatch();renderCrypto();if(sel.t==='crypto'){renderQuote();if(chartWait)loadChart()}
   }catch(e){renderWatch()}
 }
 async function loadGlobal(){
@@ -587,6 +587,7 @@ async function loadGlobal(){
     out.push(`<div class="stat"><span>Bitcoin dominance</span><b class="num">${nf(g.market_cap_percentage.btc,1)}%</b><span>Ether ${nf(g.market_cap_percentage.eth,1)}%</span></div>`);
     out.push(`<div class="stat"><span>24h volume</span><b class="num">$${big(g.total_volume.usd)}</b><span>${esc(g.active_cryptocurrencies)} coins tracked</span></div>`)}
   if(f&&f[0]){const v=+f[0].value,w=f[7]?+f[7].value:null;out.push(`<div class="stat"><span>Fear and greed index</span><b class="num">${v} <span style="display:inline;font-size:15px;color:var(--ink)">${esc(f[0].value_classification)}</span></b><div class="gauge"><i style="left:calc(${v}% - 2px)"></i></div>${w!=null?`<span style="margin-top:6px">A week ago: ${w}</span>`:''}</div>`)}
+  if(!g||!f)retryView('crypto');
   $('#cstats').innerHTML=out.join('')||'<div class="msg">Crypto market stats could not load. See Sources and keys.</div>';
 }
 async function fxFetch(path){
@@ -689,14 +690,14 @@ function hover(svg,e){
 for(const id of ['chart','mchart','ychart','tchart']){const s=$('#'+id);s.addEventListener('pointermove',e=>hover(s,e));s.addEventListener('pointerleave',()=>{if(s._c){s._c.tip.style.display='none';s.querySelectorAll('line[id$="-x"],.hd').forEach(l=>l.setAttribute('visibility','hidden'))}})}
 
 const RANGES=['1D','1W','1M','6M','1Y','5Y'];
-let chartData=null,chartTok=0;
+let chartData=null,chartTok=0,chartWait=false;
 function renderRanges(){$('#ranges').innerHTML=RANGES.map(r=>`<button class="btn ${r===range?'on':''}" data-r="${r}">${r}</button>`).join('')}
 $('#ranges').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;range=b.dataset.r;store.set('range',range);renderRanges();loadChart()});
-const tfmt=(t,full)=>{const d=new Date(t);
-  if(full)return range==='1D'||range==='1W'?d.toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString([], {year:'numeric',month:'short',day:'numeric'});
-  if(range==='1D')return d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-  if(range==='1W'||range==='1M')return d.toLocaleDateString([], {month:'short',day:'numeric'});
-  if(range==='5Y')return String(d.getFullYear());
+const tfmt=(t,full)=>{const d=new Date(t),fxd=chartData&&chartData.w.t==='fx';
+  if(full)return !fxd&&(range==='1D'||range==='1W')?d.toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString([], {year:'numeric',month:'short',day:'numeric'});
+  if(range==='1D'&&!fxd)return d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  if(range==='1D'||range==='1W'||range==='1M')return d.toLocaleDateString([], {month:'short',day:'numeric'});
+  if(range==='5Y'&&!(chartData&&chartData.span))return String(d.getFullYear());
   return d.toLocaleDateString([], {month:'short',year:'2-digit'})};
 /* ---------- stock chart cache and Twelve Data pacing ---------- */
 const tdLog=[],CC_TTL={'1D':120e3,'1W':600e3,'1M':216e5,'6M':216e5,'1Y':216e5,'5Y':864e5};
@@ -721,18 +722,17 @@ async function tdSeries(sym,iv,n,onWait){
   throw new Error(lim)}
 
 async function loadChart(){
-  const tok=++chartTok,w=sel;const svg=$('#chart');
+  const tok=++chartTok,w=sel;const svg=$('#chart');chartData=null;svg._c=null;$('#tip').style.display='none';{const el=$('#rchg');if(el)el.innerHTML=''}
   svg.innerHTML='<text x="12" y="28">Loading chart…</text>';$('#chsrc').textContent=$('#chst').textContent='';
   try{
-    let pts=[],src='';
+    let pts=[],src='',span='';
     if(w.t==='crypto'){
-      const c=cgBy[w.s];if(!c)throw new Error(cg.length?'Not in the top 250 coins on CoinGecko':'Waiting for CoinGecko');
-      const days={'1D':1,'1W':7,'1M':30,'6M':180,'1Y':365,'5Y':1825}[range];
+      const c=cgBy[w.s];chartWait=!c&&!cg.length;if(!c)throw new Error(cg.length?'Not in the top 250 coins on CoinGecko':'Waiting for CoinGecko');
+      const days={'1D':1,'1W':7,'1M':30,'6M':180,'1Y':365,'5Y':365}[range];if(range==='5Y')span='past year'; // CoinGecko's free API stops at 365 days
       const j=await getJSON('coingecko',`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(c.id)}/market_chart?vs_currency=usd&days=${days}`);
-      if(days>365&&j.prices.length===0)throw new Error('History beyond a year may need a CoinGecko key');
-      pts=j.prices;src='CoinGecko';
+      pts=j.prices;src=span?'CoinGecko, 1 year (the free limit for coins)':'CoinGecko';
     }else if(w.t==='fx'){
-      const [a,b]=w.s.split('/');const days={'1D':10,'1W':10,'1M':31,'6M':183,'1Y':366,'5Y':1830}[range];
+      const [a,b]=w.s.split('/');const days={'1D':10,'1W':7,'1M':31,'6M':183,'1Y':366,'5Y':1830}[range];
       const j=await fxFetch(`${ymd(daysAgo(days))}..?base=${a}&symbols=${b}`);
       pts=Object.keys(j.rates).sort().map(d=>[new Date(d+'T12:00:00').getTime(),j.rates[d][b]]);src='ECB via Frankfurter, daily';
     }else{
@@ -745,7 +745,7 @@ async function loadChart(){
       }
     }
     if(tok!==chartTok)return;
-    chartData={w,pts};$('#chsrc').textContent=src;
+    chartData={w,pts,span};$('#chsrc').textContent=src;
     paintChart();
   }catch(e){if(tok!==chartTok)return;chartData=null;svg._c=null;svg.innerHTML='';$('#chsrc').textContent=$('#chst').textContent='';svg.innerHTML=`<foreignObject x="0" y="0" width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" class="msg" style="padding:16px">Chart unavailable: ${esc(e.message)}</div></foreignObject>`}
 }
@@ -753,7 +753,7 @@ function paintChart(){
   if(!chartData)return;const p=chartData.pts;const up=p.length>1&&p[p.length-1][1]>=p[0][1];
   drawChart($('#chart'),$('#tip'),[{name:chartData.w.s,color:up?'var(--up)':'var(--down)',pts:p}],tfmt,v=>px(v));
   const vs=p.map(x=>x[1]);$('#chst').innerHTML=p.length>1?`High <b>${px(Math.max(...vs))}</b>Low <b>${px(Math.min(...vs))}</b>`:'';
-  const ch=p.length>1?(p[p.length-1][1]/p[0][1]-1)*100:null;const el=$('#rchg');if(el)el.innerHTML=ch==null?'':range==='1D'&&chartData.w.t!=='fx'?'':`${pct(ch)} <span class="meta">${{'1D':'10 days','1W':'past week','1M':'past month','6M':'past 6 months','1Y':'past year','5Y':'past 5 years'}[range]}</span>`;
+  const ch=p.length>1?(p[p.length-1][1]/p[0][1]-1)*100:null;const el=$('#rchg');if(el)el.innerHTML=ch==null?'':range==='1D'&&chartData.w.t!=='fx'?'':`${pct(ch)} <span class="meta">${chartData.span||{'1D':'10 days','1W':'past week','1M':'past month','6M':'past 6 months','1Y':'past year','5Y':'past 5 years'}[range]}</span>`;
 }
 const cro=new ResizeObserver(()=>{paintChart();paintMacro();if(typeof paintRates==='function')paintRates();if(typeof paintTech==='function'&&document.querySelector('#v-technicals.on'))paintTech();if(typeof paintCredit==='function')paintCredit()});cro.observe($('#chart'));cro.observe($('#mchart'));cro.observe($('#tchart'));cro.observe($('#cgr'));
 
@@ -797,7 +797,7 @@ function renderDetail(){
 function select(w){if(!w)return;sel=w;store.set('sel',sel);renderWatch();renderQuote();loadChart();loadProfile();loadOvNews();if(w.t==='stock'&&!stockQ[w.s])loadStocks();if(location.hash&&location.hash!=='#overview')location.hash='overview';else if($('#quote').getBoundingClientRect().top<0)scrollTo({top:0})}
 
 /* ---------- news ---------- */
-const ago=ms=>{const m=Math.round((Date.now()-ms)/60000);return m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+const ago=ms=>{const m=Math.max(0,Math.round((Date.now()-ms)/60000));return m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 const agoS=ms=>{const m=Math.max(0,Math.round((Date.now()-ms)/60000));return m<60?m+'m':m<1440?Math.round(m/60)+'h':Math.round(m/1440)+'d'};
 function newsHTML(items){if(!items.length)return '<li class="msg">No stories found.</li>';
   return items.slice(0,40).map(n=>{const u=safeUrl(n.url);return `<li><time title="${esc(ago(n.t))}">${agoS(n.t)}</time>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n.title)}</a>`:`<span>${esc(n.title)}</span>`}<div class="meta">${esc(n.src)}</div></li>`}).join('')}
@@ -830,15 +830,17 @@ const NCATS=keys.finnhub?[['general','Markets'],['forex','FX'],['crypto','Crypto
 let ncat=0;
 function renderNcat(){$('#ncat').innerHTML=NCATS.map((c,i)=>`<button class="btn ${i===ncat?'on':''}" data-c="${i}">${esc(c[1])}</button>`).join('')}
 $('#ncat').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;ncat=+b.dataset.c;renderNcat();loadNews()});
+let newsTok=0;
 async function loadNews(q){
+  const tok=++newsTok;
   $('#nlist').innerHTML='<li class="msg">Loading…</li>';
   try{let items,src;
     if(q){const w=parse(q);if(keys.finnhub&&w&&w.t==='stock'&&/^[A-Z.]{1,6}$/.test(w.s)){items=await finnNews(null,w.s);src='Finnhub company news · '+w.s}else{items=await gdelt(q);src='GDELT search: '+q}}
     else if(keys.finnhub){items=await finnNews(NCATS[ncat][0]);src='Finnhub'}
     else if(ncat===0){try{items=await kfeed();src='CNBC, MarketWatch, Investing.com and the Fed'}catch(e){items=await gdelt(NCATS[0][0]);src='GDELT, last 3 days'}}
     else{items=await gdelt(NCATS[ncat][0]);src='GDELT, last 3 days'}
-    $('#nsrc2').textContent=src;$('#nlist').innerHTML=newsHTML(items);
-  }catch(e){$('#nlist').innerHTML=`<li class="msg">News unavailable: ${esc(e.message)}</li>`}
+    if(tok!==newsTok)return;$('#nsrc2').textContent=src;$('#nlist').innerHTML=newsHTML(items);
+  }catch(e){if(tok===newsTok)$('#nlist').innerHTML=`<li class="msg">News unavailable: ${esc(e.message)}</li>`}
 }
 $('#nqf').addEventListener('submit',e=>{e.preventDefault();const q=$('#nq').value.trim();if(q)loadNews(q)});
 
@@ -883,7 +885,7 @@ async function wb(ind){
   for(const k in by)by[k].sort((a,b)=>a[0]-b[0]);mCache[ind]=by;return by}
 async function loadMacro(){
   const svg=$('#mchart');svg.innerHTML='<text x="12" y="28">Loading World Bank data…</text>';
-  try{await wb(mInd);paintMacro()}catch(e){svg.innerHTML=`<text x="12" y="28">World Bank data unavailable: ${esc(e.message)}</text>`}
+  try{await wb(mInd);paintMacro()}catch(e){svg.innerHTML=`<text x="12" y="28">World Bank data unavailable: ${esc(e.message)}</text>`;retryView('macro')}
   loadMacroTable();
 }
 function paintMacro(){
@@ -909,11 +911,12 @@ async function loadTreasury(){
     $('#trbars').innerHTML=rows.map(r=>`<div><span>${esc(r.security_desc)}</span><span><i style="width:${(+r.avg_interest_rate_amt)/mx*100}%"></i></span><span class="num" style="text-align:right">${nf(+r.avg_interest_rate_amt,3)}%</span></div>`).join('');
     const tot=j.data.find(r=>r.record_date===L&&/Total Marketable/i.test(r.security_desc));if(tot)out.push(`<div class="stat"><span>Average rate on marketable debt</span><b class="num">${nf(+tot.avg_interest_rate_amt,3)}%</b><span>Month ending ${esc(L)}</span></div>`);
   }catch(e){$('#trbars').innerHTML='<p class="msg">Treasury interest-rate data unavailable.</p>'}
+  if(out.length<3)retryView('macro');
   $('#tstats').innerHTML=out.join('');
 }
 
 /* ---------- portfolio ---------- */
-let pf=store.get('pf',[]),pfUndo=null,pfSort={k:'v',d:-1};
+let pf=store.get('pf',[]),pfUndo=null,pjEdit=false,pfSort={k:'v',d:-1};
 function pfParse(raw){const s=String(raw||'').trim().toUpperCase();if(s==='CASH'||s==='USD')return {t:'cash',s:'CASH'};const w=parse(s);return w&&w.t!=='fx'?w:null}
 function pfPrice(h){if(h.t==='cash')return {c:1,dp:0};const q=quoteOf(h);return q&&!q.bad&&q.c?q:null}
 function renderPortfolio(){
@@ -932,9 +935,11 @@ function renderPortfolio(){
   const byH=rows.filter(r=>r.v).sort((a,b)=>b.v-a.v),byT={};for(const r of byH){const k=r.h.t==='stock'?'Stocks and ETFs':r.h.t==='crypto'?'Crypto':'Cash';byT[k]=(byT[k]||0)+r.v}
   const bar=(n,v)=>`<div><span>${esc(n)}</span><span><i style="width:${v/tv*100}%"></i></span><span class="num" style="text-align:right">${nf(v/tv*100,1)}%</span></div>`;
   $('#pbars').innerHTML=tv?'<p class="meta p0">By asset type</p>'+Object.entries(byT).sort((a,b)=>b[1]-a[1]).map(e=>bar(e[0],e[1])).join('')+'<p class="meta p0">By holding</p>'+byH.map(r=>bar(r.h.s,r.v)).join(''):'<p class="msg">Allocation appears once holdings have prices.</p>';
-  $('#pjson').value=JSON.stringify(pf.map(h=>({type:h.t,symbol:h.s,quantity:h.q,cost:h.c})));
+  if(!pjEdit)$('#pjson').value=JSON.stringify(pf.map(h=>({type:h.t,symbol:h.s,quantity:h.q,cost:h.c})));
 }
-function pfSave(){store.set('pf',pf);renderPortfolio()}
+$('#pjson').addEventListener('input',()=>{pjEdit=$('#pjson').value.trim()!==''});
+const UNDO=' <button class="btn" type="button" id="pundo">Undo</button>';
+function pfSave(){pjEdit=false;store.set('pf',pf);renderPortfolio()}
 $('#pform').addEventListener('submit',e=>{e.preventDefault();const w=pfParse($('#p-sym').value),q=parseFloat($('#p-qty').value.replace(/,/g,'')),c=parseFloat(($('#p-cost').value||'0').replace(/[,$]/g,''));
   if(!w){$('#pmsg').textContent='Enter a stock, ETF or coin symbol (currency pairs are not supported here; use CASH for dollars).';return}
   if(!(q>0)){$('#pmsg').textContent='Enter a quantity above zero.';return}
@@ -943,12 +948,12 @@ $('#pform').addEventListener('submit',e=>{e.preventDefault();const w=pfParse($('
 $('#ptab').addEventListener('click',e=>{
   if(e.target.closest('[data-demo]')){$('#pdemo').click();return}
   const th=e.target.closest('th[data-k]');if(th){const k=th.dataset.k==='p'?'v':th.dataset.k==='w'?'v':th.dataset.k;pfSort=pfSort.k===k?{k,d:-pfSort.d}:{k,d:k==='s'?1:-1};renderPortfolio();return}
-  const d=e.target.closest('[data-pdel]');if(d){pfUndo=pf.splice(+d.dataset.pdel,1)[0];pfSave();$('#pmsg').innerHTML=`Removed ${esc(pfUndo.s)}. <button class="btn" type="button" id="pundo">Undo</button>`;return}
+  const d=e.target.closest('[data-pdel]');if(d){pfUndo=pf.slice();const [h]=pf.splice(+d.dataset.pdel,1);pfSave();$('#pmsg').innerHTML=`Removed ${esc(h.s)}.`+UNDO;return}
   const tr=e.target.closest('tr[data-i]');if(tr){const h=pf[+tr.dataset.i];$('#p-sym').value=h.t==='crypto'?h.s+'-USD':h.s;$('#p-qty').value=h.q;$('#p-cost').value=h.c||'';$('#p-qty').focus()}});
-$('#pmsg').addEventListener('click',e=>{if(e.target.id==='pundo'&&pfUndo){pf.push(pfUndo);pfUndo=null;$('#pmsg').textContent='Restored.';pfSave()}});
+$('#pmsg').addEventListener('click',e=>{if(e.target.id==='pundo'&&pfUndo){pf=pfUndo;pfUndo=null;$('#pmsg').textContent='Restored.';pfSave()}});
 $('#pcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#pjson').value);$('#pmsg').textContent='Copied holdings to the clipboard.'}catch(e){$('#pjson').select();$('#pmsg').textContent='Press Ctrl+C or Cmd+C to copy the selected text.'}});
-$('#pimp').addEventListener('click',()=>{try{const a=JSON.parse($('#pjson').value);if(!Array.isArray(a))throw 0;pfUndo=null;pf=a.map(x=>({t:['stock','crypto','cash'].includes(x.type)?x.type:'stock',s:String(x.symbol||'').toUpperCase().slice(0,12),q:+x.quantity||0,c:+x.cost||0})).filter(h=>h.s&&h.q>0);pfSave();loadStocks();$('#pmsg').textContent='Holdings replaced.'}catch(e){$('#pmsg').textContent='That text is not a valid holdings list.'}});
-$('#pdemo').addEventListener('click',()=>{pf=[{t:'stock',s:'VTI',q:40,c:210},{t:'stock',s:'AAPL',q:25,c:150},{t:'stock',s:'MSFT',q:12,c:310},{t:'stock',s:'NVDA',q:30,c:45},{t:'crypto',s:'BTC',q:0.15,c:42000},{t:'crypto',s:'ETH',q:2,c:2100},{t:'cash',s:'CASH',q:5000,c:1}];pfSave();loadStocks();$('#pmsg').textContent='Loaded an example portfolio with made-up quantities and costs. Replace it with your own.'});
+$('#pimp').addEventListener('click',()=>{try{const a=JSON.parse($('#pjson').value);if(!Array.isArray(a))throw 0;const old=pf;pf=a.map(x=>({t:['stock','crypto','cash'].includes(x.type)?x.type:'stock',s:String(x.symbol||'').toUpperCase().slice(0,12),q:+x.quantity||0,c:+x.cost||0})).filter(h=>h.s&&h.q>0);pfUndo=old;pfSave();loadStocks();$('#pmsg').innerHTML='Holdings replaced.'+UNDO}catch(e){$('#pmsg').textContent='That text is not a valid holdings list.'}});
+$('#pdemo').addEventListener('click',()=>{const old=pf;pfUndo=old;pf=[{t:'stock',s:'VTI',q:40,c:210},{t:'stock',s:'AAPL',q:25,c:150},{t:'stock',s:'MSFT',q:12,c:310},{t:'stock',s:'NVDA',q:30,c:45},{t:'crypto',s:'BTC',q:0.15,c:42000},{t:'crypto',s:'ETH',q:2,c:2100},{t:'cash',s:'CASH',q:5000,c:1}];pfSave();loadStocks();$('#pmsg').innerHTML='Loaded an example portfolio with made-up quantities and costs. Replace it with your own.'+(old.length?UNDO:'')});
 
 /* ---------- screener ---------- */
 const UNI=`AAPL|Apple|Technology;MSFT|Microsoft|Technology;NVDA|Nvidia|Technology;AVGO|Broadcom|Technology;ORCL|Oracle|Technology;CRM|Salesforce|Technology;ADBE|Adobe|Technology;AMD|AMD|Technology;CSCO|Cisco|Technology;ACN|Accenture|Technology;IBM|IBM|Technology;INTC|Intel|Technology;QCOM|Qualcomm|Technology;TXN|Texas Instruments|Technology;INTU|Intuit|Technology;NOW|ServiceNow|Technology;AMAT|Applied Materials|Technology;MU|Micron|Technology;PLTR|Palantir|Technology;
@@ -1032,7 +1037,7 @@ const etDate=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',ye
 const bp=v=>v==null||isNaN(v)?'—':(v>=0?'+':'−')+nf(Math.abs(v),0)+' bp';
 async function loadRates(quiet){
   if(!quiet)$('#ychart').innerHTML='<text x="12" y="28">Loading Treasury yields…</text>';
-  try{yData=await curveXML()}catch(e){try{yData=await curveAuctions()}catch(e2){if(!yData)$('#ychart').innerHTML='<text x="12" y="28">Treasury yield data unavailable. See Sources and keys.</text>';return}}
+  try{yData=await curveXML()}catch(e){try{yData=await curveAuctions()}catch(e2){if(yData)renderRates();else $('#ychart').innerHTML='<text x="12" y="28">Treasury yield data unavailable. See Sources and keys.</text>';return}}
   yChecked=Date.now();renderRates();
 }
 async function loadRateEtfs(){await loadEtfs(RETF.map(r=>r[0]));if(keys.finnhub)renderRates()}
@@ -1112,7 +1117,7 @@ $('#eimp').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(
 async function loadEcal(){
   renderEcal();$('#etab').innerHTML='<tbody><tr><td class="msg">Loading…</td></tr></tbody>';
   try{eData=await getJSON('ffcal','https://nfs.faireconomy.media/ff_calendar_thisweek.json');$('#esrc').textContent='Forex Factory weekly feed, your local time';renderEcal()}
-  catch(e){$('#etab').innerHTML=`<tbody><tr><td class="msg">The economic calendar feed could not be reached from this browser (${esc(e.message)}). Official release schedules: <a href="https://www.bls.gov/schedule/news_release/" target="_blank" rel="noopener">BLS</a> · <a href="https://www.bea.gov/news/schedule" target="_blank" rel="noopener">BEA</a> · <a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" target="_blank" rel="noopener">FOMC meetings</a></td></tr></tbody>`}
+  catch(e){$('#etab').innerHTML=`<tbody><tr><td class="msg">The economic calendar feed could not be reached from this browser (${esc(e.message)}). Official release schedules: <a href="https://www.bls.gov/schedule/news_release/" target="_blank" rel="noopener">BLS</a> · <a href="https://www.bea.gov/news/schedule" target="_blank" rel="noopener">BEA</a> · <a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" target="_blank" rel="noopener">FOMC meetings</a></td></tr></tbody>`;retryView('calendar')}
 }
 function renderEarn(){
   $('#emode').innerHTML=[['mine','My stocks and screener list'],['big','All, sorted by revenue estimate']].map(m=>`<button class="btn ${emode===m[0]?'on':''}" data-m="${m[0]}">${m[1]}</button>`).join('');
@@ -1206,7 +1211,8 @@ function wsConnect(){
 function wsSync(){if(!ws||ws.readyState!==1)return;const want=new Set(liveSyms());
   for(const s of want)if(!wsSubs.has(s)){ws.send(JSON.stringify({type:'subscribe',symbol:s}));wsSubs.add(s)}
   for(const s of [...wsSubs])if(!want.has(s)){ws.send(JSON.stringify({type:'unsubscribe',symbol:s}));wsSubs.delete(s)}}
-setInterval(()=>{renderLive();if(!wsDirty)return;wsDirty=false;
+let ptrDown=false;addEventListener('pointerdown',()=>{ptrDown=true},true);for(const n of ['pointerup','pointercancel'])addEventListener(n,()=>{setTimeout(()=>{ptrDown=false},50)},true);
+setInterval(()=>{renderLive();if(!wsDirty||ptrDown)return;wsDirty=false;
   const ae=document.activeElement,keep=ae&&ae.closest&&ae.closest('#wl tr[data-i]')?ae.dataset.i:null;
   renderWatch();if(keep!=null){const r=$(`#wl tr[data-i="${keep}"]`);if(r)r.focus()}
   if(sel.t==='stock'&&liveFlash[sel.s]){const q=stockQ[sel.s];$('#qpx').textContent=px(q.c);$('#qch').innerHTML=q.dp!=null?pct(q.dp)+' <span class="meta">today</span>':''}
@@ -1252,7 +1258,7 @@ async function kfeed(){
     setStatus('kfeed','ok','');return j.items.map(n=>({title:n.title,url:n.url,src:n.src,t:n.t}))}catch(e){last=e}}
   setStatus('kfeed','err',last&&last.message==='Failed to fetch'?'Blocked or offline':String(last&&last.message));throw new Error(last&&last.message==='Failed to fetch'?'blocked or offline':String(last&&last.message))}
 function showHeadlines(items,src){
-  const k=items.map(n=>n.url).join('|');$('#hls').textContent=src;if(k===hlKey)return;hlKey=k;
+  const k=items.map(n=>n.url).join('|');$('#hls').textContent=src;if(k===hlKey){$('#hlt').querySelectorAll('.hl span').forEach((el,i)=>{el.textContent=ago(items[i%items.length].t)});return}hlKey=k;
   const h=items.map(n=>`<a class="hl" href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener"><b>${esc(n.src||'')}</b>${esc(n.title)}<span>${esc(ago(n.t))}</span></a>`).join('');
   $('#hlt').style.animation='';$('#hlt').innerHTML=`<div class="tkg">${h}</div><div class="tkg" aria-hidden="true">${h}</div>`;$('#hlt').querySelectorAll('[aria-hidden] a').forEach(a=>a.tabIndex=-1);tkSpeed($('#hlt'),70)}
 async function loadHeadlines(){
@@ -1285,6 +1291,7 @@ $('#kclr').addEventListener('click',()=>{store.set('finnhub','');store.set('twel
 /* ---------- routing & command bar ---------- */
 const VNAME={overview:'Overview',portfolio:'Portfolio',screener:'Stock screener',technicals:'Technicals',crypto:'Crypto',fx:'Currencies',rates:'Rates',credit:'Credit spreads',macro:'Macro',calendar:'Calendar',news:'News',sources:'Sources and keys',help:'Help'};
 let curView='';
+function retryView(v){loaded[v]=0;setTimeout(()=>{if(curView===v&&!loaded[v])route()},60000)} // reload on the next visit, or in a minute if still open
 const VIEWS=['overview','portfolio','screener','technicals','crypto','fx','rates','credit','macro','calendar','news','sources','help'];const loaded={};
 function route(){
   const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
