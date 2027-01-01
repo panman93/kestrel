@@ -17,14 +17,14 @@ jobs:
       - name: Fetch headlines and Treasury yields
         run: |
           mkdir -p out new
-          # Start from what is already published, so one failed source never removes or blocks the other
+          # Start from what is already published, so one failed source never removes or blocks the others
           git fetch -q --depth=1 origin data || true
-          for f in headlines yields; do
+          for f in headlines yields spreads; do
             git show "FETCH_HEAD:$f.json" > "out/$f.json" 2>/dev/null || rm -f "out/$f.json"
           done
           ok=0
-          for f in headlines yields; do
-            if python3 "scripts/$f.py" "new/$f.json"; then mv "new/$f.json" "out/$f.json"; ok=1
+          for f in headlines yields spreads; do
+            if python3 "scripts/$f.py" "new/$f.json" "out/$f.json"; then mv "new/$f.json" "out/$f.json"; ok=1
             else echo "::warning::$f could not be updated; keeping the last published copy"; fi
           done
           [ "$ok" = 1 ]
