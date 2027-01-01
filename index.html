@@ -522,6 +522,7 @@ const SRC={
  tsyxml:{n:'US Treasury daily yield curve',u:'https://home.treasury.gov/resource-center/data-chart-center/interest-rates',use:'Daily par yield curve',key:'None'},
  fred:{n:'FRED, St. Louis Fed',u:'https://fred.stlouisfed.org/categories/32297',use:'Credit spread charts by rating (ICE BofA indices), shown as FRED\'s own embedded charts',key:'None'},
  ffcal:{n:'Forex Factory calendar feed',u:'https://www.forexfactory.com/calendar',use:'Economic calendar for the week (unofficial public feed)',key:'None'},
+ yfeed:{n:'Kestrel Treasury yields feed',u:'https://github.com/panman93/kestrel/blob/data/yields.json',use:'Daily Treasury par yield curve, collected from the US Treasury (FRED as backup) every 20 minutes',key:'None'},
  kfeed:{n:'Kestrel news feed',u:'https://github.com/panman93/kestrel/blob/data/headlines.json',use:'Headlines from CNBC, MarketWatch, Investing.com and the Federal Reserve, collected every 20 minutes',key:'None'},
  gdelt:{n:'GDELT',u:'https://www.gdeltproject.org',use:'Keyword news search when no Finnhub key',key:'None'},
  finnhubws:{n:'Finnhub live stream',u:'https://finnhub.io/docs/api/websocket-trades',use:'Trade-by-trade US stock prices for your watchlist and portfolio (up to 50 symbols)',key:'Same free Finnhub key'},
@@ -1021,6 +1022,17 @@ async function curveXML(){
   const L=cur[cur.length-1];const mo=(cur===prev?await tsyMonth(m2):prev);const M=mo[mo.length-1];const yr=await tsyMonth(y1);const Y=yr[yr.length-1];
   if(!L)throw new Error('no data');
   return {src:'US Treasury daily par yield curve',curves:[{name:'Latest',date:L.date,y:L.y},M&&{name:'Month ago',date:M.date,y:M.y},Y&&{name:'Year ago',date:Y.date,y:Y.y}].filter(Boolean)}}
+async function curveFeed(){ // daily curve collected by this repository's scheduled job, since browsers cannot read the Treasury feed directly
+  const j=JSON.parse(await getText('yfeed',`https://raw.githubusercontent.com/panman93/kestrel/data/yields.json?t=${Math.floor(Date.now()/300000)}`));
+  const R=(j.rows||[]).map(r=>({date:r.d,via:r.s,y:YT.map(t=>{const v=r.y[j.terms.indexOf(t[0])];return v==null?null:v})}));
+  if(!R.length){setStatus('yfeed','err','Empty');throw new Error('empty')}
+  const L=R[R.length-1],[Y,Mo,D]=L.date.split('-').map(Number);
+  const back=(y,m)=>{const k=ymd(new Date(y,m-1,Math.min(D,new Date(y,m,0).getDate())));return R.filter(r=>r.date<=k).pop()};
+  const M=back(Y,Mo-1),P=back(Y-1,Mo);
+  return {src:'US Treasury daily par yield curve'+(L.via==='fred'?', via FRED':''),curves:[{name:'Latest',...L},M&&{name:'Month ago',...M},P&&{name:'Year ago',...P}].filter(Boolean)}}
+async function loadCurve(){
+  let f=null;try{f=await curveFeed();if(Date.now()-Date.parse(f.curves[0].date)<7*864e5)return f}catch(e){}
+  try{return await curveXML()}catch(e){if(f)return f;return curveAuctions()}}
 async function auctionCurve(before){
   const base='https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/auctions_query?sort=-auction_date&page[size]=400';
   const j=await getJSON('treasury',base+(before?`&filter=auction_date:lte:${before}`:''));
@@ -1038,7 +1050,7 @@ const etDate=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',ye
 const bp=v=>v==null||isNaN(v)?'—':(v>=0?'+':'−')+nf(Math.abs(v),0)+' bp';
 async function loadRates(quiet){
   if(!quiet)$('#ychart').innerHTML='<text x="12" y="28">Loading Treasury yields…</text>';
-  try{yData=await curveXML()}catch(e){try{yData=await curveAuctions()}catch(e2){if(yData)renderRates();else $('#ychart').innerHTML='<text x="12" y="28">Treasury yield data unavailable. See Sources and keys.</text>';return}}
+  try{yData=await loadCurve()}catch(e){if(yData)renderRates();else $('#ychart').innerHTML='<text x="12" y="28">Treasury yield data unavailable. See Sources and keys.</text>';return}
   yChecked=Date.now();renderRates();
 }
 async function loadRateEtfs(){await loadEtfs(RETF.map(r=>r[0]));if(keys.finnhub)renderRates()}
@@ -1048,12 +1060,13 @@ async function loadEtfs(syms){
 }
 function ratesOn(){return location.hash==='#rates'}
 function startRates(){if(yTimer)return;yTimer=setInterval(()=>{if(!ratesOn())return;loadRateEtfs();if(Date.now()-yChecked>15*60000)loadRates(true)},60000);loadRateEtfs();wsSync()}
+const weekdays=(a,b)=>{let n=0;for(let t=Date.parse(a)+864e5;t<=Date.parse(b);t+=864e5)if(new Date(t).getUTCDay()%6)n++;return n}; // FRED runs a day behind, and one day's ETF move cannot bridge a two-day gap
 function estCurve(){
   if(!yData||!keys.finnhub)return null;const L=yData.curves[0];
   if(L.ad)return null; // auction yields are days or weeks old, so today's ETF move cannot be added to them
   if(L.date>=etDate())return null; // today's close is already in the official curve
   const y=L.y.slice();let any=false;
-  for(const [s,,D,ts] of RETF){const q=stockQ[s];if(!q||!q.c||!q.pc)continue;const tm=q.lt||(q.t?q.t*1000:0);if(!tm||etDate(tm)<=L.date)continue;const d=-(q.c/q.pc-1)/D*100;for(const t of ts){const i=YT.findIndex(x=>x[0]===t);if(y[i]!=null){y[i]+=d;any=true}}}
+  for(const [s,,D,ts] of RETF){const q=stockQ[s];if(!q||!q.c||!q.pc)continue;const tm=q.lt||(q.t?q.t*1000:0);if(!tm||etDate(tm)<=L.date||(L.via==='fred'&&weekdays(L.date,etDate(tm))>1))continue;const d=-(q.c/q.pc-1)/D*100;for(const t of ts){const i=YT.findIndex(x=>x[0]===t);if(y[i]!=null){y[i]+=d;any=true}}}
   return any?{name:'Live estimate',date:'now',y,est:1}:null}
 function renderRates(){
   if(!yData)return;const E=estCurve(),cur=[...(E?[E]:[]),...yData.curves];
@@ -1066,7 +1079,7 @@ function renderRates(){
     YT.map((t,i)=>`<tr style="cursor:default"><td><b>${t[0]}</b></td>${cur.map(c=>`<td class="n${c.est&&c.y[i]!==O[i]?'':''}">${c.y[i]!=null?nf(c.y[i],c.est?3:2)+'%'+(c.ad&&c.ad[i]?` <span class="meta">${esc(c.ad[i])}</span>`:''):'—'}</td>`).join('')}${yData.curves.slice(1).map(c=>{const d=L[i]!=null&&c.y[i]!=null?(L[i]-c.y[i])*100:null;return `<td class="n ${d==null?'':d>=0?'up':'down'}">${bp(d)}</td>`}).join('')}</tr>`).join('')+'</tbody>';
   const live=keys.finnhub?RETF.map(([s,n,D,ts])=>{const q=stockQ[s];const d=q&&q.c&&q.pc?-(q.c/q.pc-1)/D*1e4:null;return `<tr style="cursor:default"><td><b>${s}</b> <span class="meta">${esc(n)}</span></td><td>${ts.join(', ')}</td><td class="n">${q&&q.c?px(q.c):'—'}</td><td class="n">${q?pct(q.dp):'—'}</td><td class="n ${d==null?'':d>=0?'up':'down'}">${bp(d)}</td><td class="n meta">${q&&q.lt?esc(new Date(q.lt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})):q&&q.t?esc(new Date(q.t*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})):'—'}</td></tr>`}).join(''):'';
   $('#yetf').innerHTML=keys.finnhub?`<thead><tr><th>ETF</th><th>Stands in for</th><th class="n">Last</th><th class="n">Today</th><th class="n">Implied yield move</th><th class="n">Last trade</th></tr></thead><tbody>${live}</tbody>`:'<tbody><tr><td class="msg"><b>Add a free Finnhub key</b> to see live yield estimates. <a href="#sources">Sources and keys</a></td></tr></tbody>';
-  $('#ynote').textContent=(yData.src.includes('auction')?'The daily Treasury curve feed could not be reached from this browser, so these are the most recent auction yields listed for each maturity, not today\'s market yields. '+(Date.now()-Date.parse(yData.curves[0].date)>10*864e5?`The Treasury auction feed is out of date: its newest result is from ${yData.curves[0].date}. `:''):'Official par yields are published by the US Treasury once each business day after the close; Kestrel checks for a new curve every 15 minutes. ')+
+  $('#ynote').textContent=(yData.src.includes('auction')?'The daily Treasury curve feed could not be reached from this browser, so these are the most recent auction yields listed for each maturity, not today\'s market yields. '+(Date.now()-Date.parse(yData.curves[0].date)>10*864e5?`The Treasury auction feed is out of date: its newest result is from ${yData.curves[0].date}. `:''):'Official par yields are published by the US Treasury once each business day after the close; Kestrel checks for a new curve every 15 minutes. '+(yData.curves[0].via==='fred'?'This copy comes from FRED, which runs one business day behind and has no 2-month or 4-month yields. ':'')+(Date.now()-Date.parse(yData.curves[0].date)>7*864e5?`No newer curve has arrived since ${yData.curves[0].date}, so these yields are out of date. `:''))+
     (E?'The live estimate moves the official 1-year to 30-year yields by how much Treasury ETFs have moved since yesterday\'s close, divided by each fund\'s approximate duration. It is an approximation that is usually within a few basis points; bills up to 6 months stay at the official value.':keys.finnhub&&yData.curves[0].date>=etDate()?'Today\'s official close is already published, so no live estimate is shown until the next session.':'')+
     ` Last checked ${new Date(yChecked).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}.`;
   paintRates(E);
