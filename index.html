@@ -108,6 +108,7 @@ h2+.scroll{margin-top:-8px}
 .btn:hover{background:var(--tealbg)}
 .btn.on{background:var(--amber);border-color:var(--amber);color:var(--onamber);font-weight:600}.btn.on:hover{filter:brightness(1.1)}
 .seg,.chips{display:flex;flex-wrap:wrap;gap:0;padding-left:1px}
+.zbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:6px}#spzm .btn{min-width:34px}#spzm .btn:disabled{opacity:.4;cursor:default}#spchart{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .seg .btn,.chips .btn{min-height:26px;padding:0 10px;margin:0 0 -1px -1px;font-size:13px}
 .seg .btn.on+.btn.on,.chips .btn.on+.btn.on{border-left-color:var(--onamber)}
 #ranges .btn{font-family:var(--num)}
@@ -354,9 +355,12 @@ svg.ch{height:270px}
   </div>
   <div class="p">
     <h2>Yield curve slope, daily history <small id="spsrc"></small></h2>
-    <div class="seg" id="sprng"></div>
+    <div class="zbar"><div class="seg" id="sprng"></div>
+      <div class="seg" id="spzm" role="group" aria-label="Zoom"><button class="btn" data-z="out" aria-label="Zoom out" title="Zoom out">−</button><button class="btn" data-z="in" aria-label="Zoom in" title="Zoom in">+</button><button class="btn" data-z="back" aria-label="Earlier" title="Earlier">‹</button><button class="btn" data-z="fwd" aria-label="Later" title="Later">›</button><button class="btn" data-z="reset">Reset</button></div>
+      <small class="meta" id="spwin" aria-live="polite"></small></div>
     <div class="cw"><svg class="ch" id="spchart"></svg><div class="tip" id="sptip"></div></div>
     <div class="scroll" style="margin-top:12px"><table id="sptab"></table></div>
+    <p class="note">To zoom, pinch the chart, or drag across it with a mouse. Once zoomed, swipe sideways or use ‹ and › to move through time; Reset or a double-click goes back.</p>
     <p class="note">How much more the 10-year Treasury yields than the 2-year and the 3-month, in basis points (100 bp is one percentage point), at each official close. Below zero the curve is inverted, which has often come before US recessions.</p>
   </div>
   <div class="p">
@@ -1099,8 +1103,46 @@ function paintRates(){paintSpreads();if(!yData)return;const E=estCurve(),cur=[..
 /* daily curve slope: long history from FRED, newest days from the Treasury curve feed */
 const SPR={'6M':6,'1Y':12,'5Y':60,'10Y':120,'Max':0};
 let spHist=null,spAt=0,spDone=false,spR=store.get('sprng','5Y');if(!(spR in SPR))spR='5Y';
-function renderSprng(){$('#sprng').innerHTML=Object.keys(SPR).map(r=>`<button class="btn ${r===spR?'on':''}" aria-pressed="${r===spR}" data-r="${r}">${r}</button>`).join('')}
-$('#sprng').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;spR=b.dataset.r;store.set('sprng',spR);renderSprng();paintSpreads()});renderSprng();
+function renderSprng(){$('#sprng').innerHTML=Object.keys(SPR).map(r=>`<button class="btn ${r===spR&&!spZ?'on':''}" aria-pressed="${r===spR&&!spZ}" data-r="${r}">${r}</button>`).join('')}
+$('#sprng').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;spR=b.dataset.r;spZ=null;store.set('sprng',spR);renderSprng();paintSpreads()});
+/* zoom: spZ is the visible window [start, end] in ms, or null for the chosen range */
+const DAY=864e5,dms=d=>Date.parse(d+'T12:00:00');let spZ=null,spB=null,spRaf=0; // spB: full history and the window now shown
+renderSprng();
+function zoomTo(a,b){
+  if(!spB)return;const full=spB.t1-spB.t0,n=Math.min(full,Math.max(14*DAY,b-a)),mid=(a+b)/2;
+  a=Math.min(Math.max(mid-n/2,spB.t0),spB.t1-n);spZ=[a,a+n];
+  if(!spRaf)spRaf=requestAnimationFrame(()=>{spRaf=0;renderSprng();paintSpreads()})}
+function zoomReset(){spZ=null;renderSprng();paintSpreads()}
+function zoomBy(k,at){if(!spB)return;const [a,b]=spZ||spB.win;if(at==null)at=b>=spB.t1-DAY?b:(a+b)/2;zoomTo(at-(at-a)*k,at+(b-at)*k)}
+$('#spzm').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b||!spB)return;const z=b.dataset.z,[a,c]=spZ||spB.win,st=(c-a)/2;
+  if(z==='in')zoomBy(.5);else if(z==='out')zoomBy(2);else if(z==='back')zoomTo(a-st,c-st);else if(z==='fwd')zoomTo(a+st,c+st);else zoomReset()});
+{const svg=$('#spchart'),P=new Map();let G=null; // P: pointers that are down; G: the gesture in progress
+  const fr=x=>{const c=svg._c,r=svg.getBoundingClientRect();return Math.min(1,Math.max(0,(x-r.left-c.pl)/(c.W-c.pl-c.pr)))},hide=()=>svg.dispatchEvent(new PointerEvent('pointerleave'));
+  const win=()=>spZ||spB.win,begin=()=>{
+    const p=[...P.values()].sort((a,b)=>a.x-b.x),[a,b]=win(),at=x=>a+fr(x)*(b-a);
+    if(p.length===2){G={k:'pinch',ta:at(p[0].x),tb:at(p[1].x)};if(G.tb-G.ta<(b-a)*.04)G=null}
+    else if(p.length===1)G=p[0].touch?(spZ?{k:'pan',x:p[0].x,a,b}:null):{k:'sel',x:p[0].x,a,b};else G=null};
+  svg.addEventListener('pointerdown',e=>{if(!svg._c||!spB||e.button)return;if(P.size>=2)return;
+    P.set(e.pointerId,{x:e.clientX,x0:e.clientX,y0:e.clientY,touch:e.pointerType!=='mouse'});try{svg.setPointerCapture(e.pointerId)}catch(_){}
+    hide();begin()});
+  svg.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p||!svg._c)return;p.x=e.clientX;if(Math.abs(p.x-p.x0)>5)p.moved=true;if(!G)return;
+    if(G.k==='pinch'){e.stopImmediatePropagation();const q=[...P.values()].map(v=>fr(v.x)).sort((a,b)=>a-b),n=(G.tb-G.ta)/Math.max(.04,q[1]-q[0]),a=G.ta-q[0]*n;zoomTo(a,a+n)}
+    else if(!p.moved)return;
+    else if(G.k==='pan'){e.stopImmediatePropagation();hide();const d=(p.x-G.x)/(svg._c.W-svg._c.pl-svg._c.pr)*(G.b-G.a);zoomTo(G.a-d,G.b-d)}
+    else{const c=svg._c,w=c.W-c.pl-c.pr,u=c.pl+fr(G.x)*w,v=c.pl+fr(p.x)*w;let r=svg.querySelector('#spsel');
+      if(!r){r=document.createElementNS('http://www.w3.org/2000/svg','rect');r.id='spsel';r.setAttribute('y',12);r.setAttribute('height',Math.max(0,svg.clientHeight-40));r.setAttribute('fill','var(--amber)');r.setAttribute('opacity','.18');svg.prepend(r)}
+      r.setAttribute('x',Math.min(u,v));r.setAttribute('width',Math.abs(u-v))}},true);
+  const up=e=>{const p=P.get(e.pointerId);if(!p)return;P.delete(e.pointerId);const r=svg.querySelector('#spsel');if(r)r.remove();const g=G,cancel=e.type==='pointercancel';
+    if(g&&g.k==='sel'&&p.moved&&!cancel){const q=[fr(g.x),fr(p.x)].sort((a,b)=>a-b),n=g.b-g.a;if(q[1]-q[0]>.01){hide();zoomTo(g.a+q[0]*n,g.a+q[1]*n)}}
+    else if(p.touch&&!p.moved&&!cancel&&!p.multi&&Math.abs(e.clientY-p.y0)<8)setTimeout(()=>hover(svg,{clientX:p.x}),0); // a tap keeps its values on screen
+    P.forEach(v=>{v.multi=v.moved=true});begin()};
+  svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+  svg.addEventListener('dblclick',zoomReset);
+  for(const t of ['touchstart','touchmove'])svg.addEventListener(t,e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false}); // keep Safari from zooming or scrolling the page during a pinch
+  svg.addEventListener('gesturestart',e=>e.preventDefault());
+  svg.addEventListener('wheel',e=>{if(!svg._c||!spB)return;const [a,b]=win(); // trackpad pinch arrives as ctrl+wheel; a plain vertical wheel still scrolls the page
+    if(e.ctrlKey||e.metaKey){e.preventDefault();zoomBy(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.008),a+fr(e.clientX)*(b-a))}
+    else if(spZ&&Math.abs(e.deltaX)>Math.abs(e.deltaY)){e.preventDefault();const d=e.deltaX/svg._c.W*(b-a);zoomTo(a+d,b+d)}},{passive:false})}
 async function loadSpreads(){
   if(Date.now()-spAt<(spHist?6*36e5:15*6e4))return;spAt=Date.now();
   try{const j=JSON.parse(await getText('sfeed',`https://raw.githubusercontent.com/panman93/kestrel/data/spreads.json?t=${Math.floor(Date.now()/36e5)}`));if(!j.rows||!j.rows.length){setStatus('sfeed','err','Empty');throw new Error('empty')}spHist=j.rows}catch(e){}
@@ -1112,15 +1154,18 @@ const moBack=(d,m)=>{const [y,mo,dd]=d.split('-').map(Number);return ymd(new Dat
 function paintSpreads(){
   const svg=$('#spchart');if(!svg.clientWidth)return;const all=spreadRows();
   if(!all.length||!spDone){svg._c=null;svg.innerHTML=`<text x="12" y="28">${spDone&&yData?'Spread history unavailable. See Sources and keys.':'Loading spread history…'}</text>`;$('#sptab').innerHTML=$('#spsrc').textContent='';return}
-  const end=all[all.length-1][0],from=SPR[spR]?moBack(end,SPR[spR]):'',R=all.filter(r=>r[0]>=from),ms=d=>Date.parse(d+'T12:00:00'),short=all[0][0]>from&&from;
-  const S=[['10Y − 2Y',1,'var(--s1)'],['10Y − 3M',2,'var(--s2)']],day=d=>new Date(ms(d)).toLocaleDateString([], {year:'numeric',month:'short',day:'numeric'});
-  const yrs=!(spR==='6M'||spR==='1Y'||short),y0=+R[0][0].slice(0,4)+1,y1=+end.slice(0,4),step=[1,2,5,10,20].find(n=>(y1-y0)/n<=Math.max(3,svg.clientWidth/110))||20,xt=[];
-  if(yrs)for(let y=Math.ceil(y0/step)*step;y<=y1;y++)if(y%step===0)xt.push(ms(y+'-01-01'));
-  drawChart(svg,$('#sptip'),S.map(([name,k,color])=>({name,color,pts:R.filter(r=>r[k]!=null).map(r=>[ms(r[0]),r[k]])})),
-    (t,full)=>new Date(t).toLocaleDateString([],full?{year:'numeric',month:'short',day:'numeric'}:yrs?{year:'numeric'}:{year:'2-digit',month:'short'}),bp,yrs?xt:null,true);
+  const end=all[all.length-1][0],from=SPR[spR]?moBack(end,SPR[spR]):'',short=all[0][0]>from&&from,t0=dms(all[0][0]),t1=dms(end);
+  spB={t0,t1,win:[from&&!short?dms(from):t0,t1]};const [wa,wb]=spZ||spB.win,da=ymd(new Date(wa)),db=ymd(new Date(wb)),R=all.filter(r=>r[0]>=da&&r[0]<=db);
+  const S=[['10Y − 2Y',1,'var(--s1)'],['10Y − 3M',2,'var(--s2)']],day=d=>new Date(dms(d)).toLocaleDateString([], {year:'numeric',month:'short',day:'numeric'});
+  const span=(wb-wa)/DAY,yrs=span>800,y0=+da.slice(0,4)+1,y1=+db.slice(0,4),step=[1,2,5,10,20].find(n=>(y1-y0)/n<=Math.max(3,svg.clientWidth/110))||20,xt=[];
+  if(yrs)for(let y=Math.ceil(y0/step)*step;y<=y1;y++)if(y%step===0)xt.push(dms(y+'-01-01'));
+  drawChart(svg,$('#sptip'),S.map(([name,k,color])=>({name,color,pts:R.filter(r=>r[k]!=null).map(r=>[dms(r[0]),r[k]])})),
+    (t,full)=>new Date(t).toLocaleDateString([],full?{year:'numeric',month:'short',day:'numeric'}:yrs?{year:'numeric'}:span>200?{year:'2-digit',month:'short'}:{month:'short',day:'numeric'}),bp,yrs?xt:null,true);
+  for(const b of document.querySelectorAll('#spzm .btn')){const z=b.dataset.z;b.disabled=z==='in'?span<=14.5:z==='out'?wa<=t0&&wb>=t1:z==='back'?wa<=t0:z==='fwd'?wb>=t1:!spZ}
+  $('#spwin').textContent=R.length?day(R[0][0])+' to '+day(R[R.length-1][0]):'';
   $('#spsrc').textContent=(spHist?'FRED and US Treasury':'US Treasury')+' · '+all[0][0]+' to '+end+(short?' (longer history could not be loaded)':'');
   const at=(k,d)=>{for(let i=all.length-1;i>=0;i--)if(all[i][0]<=d&&all[i][k]!=null)return all[i];return null},cell=(r,k)=>r?`<td class="n">${bp(r[k])} <span class="meta">${esc(day(r[0]))}</span></td>`:'<td class="n">—</td>';
-  const rl=spR==='Max'||short?'all shown':spR;
+  const rl=spZ||spR==='Max'||short?'shown':spR;
   $('#sptab').innerHTML=`<thead><tr><th>Spread</th><th class="n">Latest</th><th class="n">Month ago</th><th class="n">Year ago</th><th class="n">High (${rl})</th><th class="n">Low (${rl})</th></tr></thead><tbody>`+S.map(([n,k,c])=>{const v=R.filter(r=>r[k]!=null);if(!v.length)return '';
     return `<tr style="cursor:default"><td style="white-space:nowrap"><b>${n}</b></td>${cell(at(k,end),k)}${cell(at(k,moBack(end,1)),k)}${cell(at(k,moBack(end,12)),k)}${cell(v.reduce((x,y)=>y[k]>x[k]?y:x),k)}${cell(v.reduce((x,y)=>y[k]<x[k]?y:x),k)}</tr>`}).join('')+'</tbody>'}
 
